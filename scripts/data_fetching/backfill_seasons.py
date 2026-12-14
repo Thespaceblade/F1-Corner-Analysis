@@ -39,6 +39,7 @@ from typing import Any, Iterable
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastf1_pipeline import PipelineConfig, SessionIdentifier, build_session_payload, fetch_session  # noqa: E402
+from fastf1_pipeline.openf1 import fetch_session_openf1  # noqa: E402
 
 try:
     import fastf1  # type: ignore
@@ -277,14 +278,30 @@ def session_is_good(year: int, slug: str, code: str) -> bool:
     return True
 
 
-def fetch_one(year: int, weekend: Weekend, code: str, config: PipelineConfig, retries: int) -> tuple[str, str]:
+# Once FastF1 is refused by F1's timing server, stop trying it for the rest of the run.
+_fastf1_blocked = False
+
+AUTH_HINTS = ("401", "403", "unauthor", "forbidden", "datanotloaded", "f1auth")
+
+
+def _fetch(identifier: SessionIdentifier, weekend: Weekend, source: str):
+    global _fastf1_blocked
+    if source == "fastf1" or (source == "auto" and not _fastf1_blocked):
+        result = fetch_session(identifier, ROOT / "cache" / "fastf1", round_number=weekend.round)
+        if result.status == "ok" or source == "fastf1":
+            return result
+        if any(h in (result.message or "").lower() for h in AUTH_HINTS):
+            _fastf1_blocked = True
+    return fetch_session_openf1(identifier, ROOT / "cache", round_number=weekend.round)
+
+
+def fetch_one(year: int, weekend: Weekend, code: str, config: PipelineConfig, retries: int, source: str = "auto") -> tuple[str, str]:
     identifier = SessionIdentifier(year=year, round_slug=weekend.slug, session_code=code)
-    cache_dir = ROOT / "cache" / "fastf1"  # one shared FastF1 cache for every session
     last_message = ""
     for attempt in range(1, retries + 1):
         sink = io.StringIO()
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
-            result = fetch_session(identifier, cache_dir, round_number=weekend.round)
+            result = _fetch(identifier, weekend, source)
             payload = build_session_payload(result) if result.status == "ok" else None
         if result.status == "ok" and payload is not None:
             out_dir = config.resolve_output(year, weekend.slug, code)
@@ -292,7 +309,7 @@ def fetch_one(year: int, weekend: Weekend, code: str, config: PipelineConfig, re
             (out_dir / "session.json").write_text(json.dumps(payload, indent=2))
             return "ok", result.message or ""
         last_message = result.message or "unknown error"
-        if "RateLimit" in last_message or "429" in last_message:
+        if "ratelimit" in last_message.lower().replace(" ", "") or "429" in last_message:
             wait = 60 * attempt
             print(f"      rate limited, waiting {wait}s", flush=True)
             time.sleep(wait)
@@ -310,6 +327,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--calendar-only", action="store_true", help="Only refresh calendar files.")
     parser.add_argument("--dry-run", action="store_true", help="Show what would change without writing anything.")
     parser.add_argument("--retries", type=int, default=3)
+    parser.add_argument("--source", choices=("auto", "fastf1", "openf1"), default="auto",
+                        help="auto tries FastF1 first and switches to OpenF1 + Jolpica if F1's timing server refuses it.")
     parser.add_argument("--no-telemetry", action="store_true", help="Skip car telemetry (results and laps only, much faster).")
     return parser.parse_args(argv)
 
@@ -352,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
                     continue
                 print(f"{label} fetching...", end="", flush=True)
                 started = time.time()
-                status, message = fetch_one(year, w, code, config, args.retries)
+                status, message = fetch_one(year, w, code, config, args.retries, args.source)
                 print(f" {status} ({time.time() - started:.0f}s)", flush=True)
                 if status == "ok":
                     fetched += 1
