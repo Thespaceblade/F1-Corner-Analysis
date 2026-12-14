@@ -229,7 +229,7 @@ class OpenF1Session:
         wanted = SESSION_NAMES[self.session_type]
         meeting_key = None
         for s in sessions:
-            if s.get("session_name") == "Race" and _dt(s["date_start"]).date() in (race_date, race_date - pd.Timedelta(days=1)):
+            if s.get("session_name") == "Race" and _dt(s["date_start"]).date() in (race_date - pd.Timedelta(days=1), race_date, race_date + pd.Timedelta(days=1)):
                 meeting_key = s["meeting_key"]
         if meeting_key is None:
             raise OpenF1Error(f"OpenF1 has no race on {race_date} for {self.year} round {self.round_number}")

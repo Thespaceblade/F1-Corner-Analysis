@@ -260,6 +260,17 @@ def expected_sessions(weekend: Weekend, base: Iterable[str]) -> list[str]:
     return codes
 
 
+def _json_safe(value: Any) -> Any:
+    """Replace NaN/Infinity (which json.dumps writes as invalid JSON) with None."""
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return None
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
+
 def session_is_good(year: int, slug: str, code: str) -> bool:
     path = SESSIONS_DIR / str(year) / slug / code / "session.json"
     if not path.exists():
@@ -306,7 +317,7 @@ def fetch_one(year: int, weekend: Weekend, code: str, config: PipelineConfig, re
         if result.status == "ok" and payload is not None:
             out_dir = config.resolve_output(year, weekend.slug, code)
             out_dir.mkdir(parents=True, exist_ok=True)
-            (out_dir / "session.json").write_text(json.dumps(payload, indent=2))
+            (out_dir / "session.json").write_text(json.dumps(_json_safe(payload), indent=2, allow_nan=False))
             return "ok", result.message or ""
         last_message = result.message or "unknown error"
         if "ratelimit" in last_message.lower().replace(" ", "") or "429" in last_message:
