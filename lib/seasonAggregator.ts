@@ -42,6 +42,13 @@ export function aggregateSeasonData(
       allDrivers.add(assignment.driverCode)
     }
   }
+  // Stand-ins and reserves who are not in the season metadata still score points.
+  for (const round of rounds) {
+    for (const result of round.results) {
+      allDrivers.add(result.driverCode)
+      if (result.teamId) allTeams.add(result.teamId)
+    }
+  }
   
   // Calculate driver statistics
   const drivers: Record<string, DriverSeasonStats> = {}
@@ -125,9 +132,10 @@ export function calculateDriverStats(
   const worstFinish = finishPositions.length > 0 ? Math.max(...finishPositions) : null
   
   // Qualifying stats
+  // Ignore placeholder positions (unclassified / no time set) so they can't skew averages.
   const qualiPositions = driverResults
-    .filter(r => r.qualiResult?.position)
-    .map(r => r.qualiResult!.position)
+    .map(r => r.qualiResult?.position)
+    .filter((p): p is number => typeof p === 'number' && p > 0 && p < 100)
   const averageQualifyingPosition = qualiPositions.length > 0
     ? qualiPositions.reduce((a, b) => a + b, 0) / qualiPositions.length
     : null
@@ -161,7 +169,12 @@ export function calculateDriverStats(
   const performanceByTrackType = calculateTrackTypePerformance(driverCode, rounds)
   
   // Team ID (primary team for the season)
-  const teamId = getTeamForDriver(year, driverCode, 1) // Get team for first round
+  // Team for the first round the driver actually took part in
+  const firstAppearance = driverResults.find(r => r.raceResult?.teamId || r.qualiResult?.teamId)
+  const teamId =
+    firstAppearance?.raceResult?.teamId ??
+    firstAppearance?.qualiResult?.teamId ??
+    getTeamForDriver(year, driverCode, firstAppearance?.round.round ?? 1)
   
   return {
     driverCode,
@@ -218,7 +231,11 @@ export function calculateTeamStats(
   const finishPositions: number[] = []
   
   for (const round of rounds) {
-    const teamResults = round.results.filter(r => teamDrivers.has(r.driverCode))
+    // Credit points to the team the driver raced for in THIS round, so
+    // mid-season swaps (e.g. Bearman 2024, Lawson/Tsunoda 2025) aren't double counted.
+    const teamResults = round.results.filter(r =>
+      r.teamId ? r.teamId === teamId : teamDrivers.has(r.driverCode)
+    )
     
     totalPoints += teamResults.reduce((sum, r) => sum + r.points, 0)
     totalPodiums += teamResults.filter(r => r.position <= 3).length

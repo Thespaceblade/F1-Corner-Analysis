@@ -10,8 +10,10 @@
     "COL": { "name": "Franco Colapinto", "photoPath": "/driver-pictures/franco-colapinto.png" },
     "DOO": { "name": "Jack Doohan", "photoPath": null },
     "GAS": { "name": "Pierre Gasly", "photoPath": "/driver-pictures/pierre-gasly.png" },
+    "CAM": { "name": "CAM", "photoPath": null },
     "HAD": { "name": "Isack Hadjar", "photoPath": "/driver-pictures/isack-hadjar.png" },
     "HAM": { "name": "Lewis Hamilton", "photoPath": "/driver-pictures/lewis-hamilton.png" },
+    "HIR": { "name": "Ryo Hirakawa", "photoPath": null },
     "HUL": { "name": "Nico Hulkenberg", "photoPath": "/driver-pictures/nico-hulkenberg.png" },
     "LAW": { "name": "Liam Lawson", "photoPath": "/driver-pictures/liam-lawson.png" },
     "LEC": { "name": "Charles Leclerc", "photoPath": "/driver-pictures/charles-leclerc.png" },
@@ -308,7 +310,9 @@
           "aliases": ["Red Bull", "Red Bull Racing", "Oracle Red Bull Racing"],
           "drivers": [
             { "code": "VER", "number": 3, "startRound": 1 },
-            { "code": "HAD", "number": 6, "startRound": 1 }
+            { "code": "HAD", "number": 6, "startRound": 1, "endRound": 11 },
+            { "code": "LAW", "number": 30, "startRound": 12, "endRound": 14 },
+            { "code": "HAD", "number": 6, "startRound": 15 }
           ]
         },
         {
@@ -391,7 +395,9 @@
           "logoPath": "/team-logos/visa-rb.png",
           "aliases": ["Racing Bulls", "RB", "Visa Cash App Racing Bulls Formula One Team"],
           "drivers": [
-            { "code": "LAW", "number": 30, "startRound": 1 },
+            { "code": "LAW", "number": 30, "startRound": 1, "endRound": 11 },
+            { "code": "TSU", "number": 22, "startRound": 12, "endRound": 14 },
+            { "code": "LAW", "number": 30, "startRound": 15 },
             { "code": "LIN", "number": 41, "startRound": 1 }
           ]
         },
@@ -415,7 +421,9 @@
           "logoPath": "/team-logos/haas.png",
           "aliases": ["Haas", "Haas F1 Team", "MoneyGram Haas F1 Team"],
           "drivers": [
-            { "code": "OCO", "number": 31, "startRound": 1 },
+            { "code": "OCO", "number": 31, "startRound": 1, "endRound": 18 },
+            { "code": "HIR", "number": 50, "startRound": 19, "endRound": 19 },
+            { "code": "CAM", "number": 51, "startRound": 20 },
             { "code": "BEA", "number": 87, "startRound": 1 }
           ]
         },

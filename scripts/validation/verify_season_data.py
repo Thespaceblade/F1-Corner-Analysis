@@ -170,7 +170,16 @@ def check_calendar(year: int, ref: dict, report: Report, now: datetime) -> list[
             report.add(year, "calendar", "error", f"round {rnd}", f"{race['raceName']} missing from calendar")
             continue
         if entry.get("name") != race["raceName"]:
-            report.add(year, "calendar", "error", f"round {rnd}", f"name {entry.get('name')!r}, expected {race['raceName']!r}")
+            # FastF1 and Jolpica sometimes name the same event differently
+            # ("São Paulo" vs "Brazilian"). Only an error if the venue differs too.
+            locality = race["Circuit"]["Location"]["locality"].lower()
+            country = race["Circuit"]["Location"]["country"].lower()
+            here = f"{entry.get('location', '')} {entry.get('country', '')}".lower()
+            same_venue = any(tok and tok in here for tok in (locality, country)) or any(
+                tok and tok in f"{locality} {country}" for tok in here.split()
+            )
+            report.add(year, "calendar", "warning" if same_venue else "error", f"round {rnd}",
+                       f"name {entry.get('name')!r}, Jolpica calls it {race['raceName']!r}")
         race_day = datetime.fromisoformat(race["date"] + "T" + race.get("time", "23:59:59Z").replace("Z", "+00:00"))
         expected_status = "completed" if race_day < now else "upcoming"
         if entry.get("status") != expected_status:
@@ -241,8 +250,9 @@ def check_sessions(year: int, calendar: list[dict], ref: dict, report: Report) -
             if meta.get("status") not in (None, "ok"):
                 report.add(year, "coverage", "error", where, f"meta.status = {meta.get('status')!r}")
             ev_name = ((meta.get("event") or {}).get("name") or "")
-            if ev_name and ev_name != race_ref["raceName"]:
-                report.add(year, "coverage", "error", where, f"file is for {ev_name!r}, expected {race_ref['raceName']!r}")
+            if ev_name and ev_name != entry.get("name"):
+                # The app refuses sessions whose event doesn't match the calendar round.
+                report.add(year, "coverage", "error", where, f"file is for {ev_name!r}, calendar says {entry.get('name')!r}")
             if not payload.get("laps"):
                 report.add(year, "coverage", "warning", where, "no lap data")
 
