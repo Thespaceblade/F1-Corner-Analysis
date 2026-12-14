@@ -1,0 +1,541 @@
+[
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 8 monaco",
+    "detail": "location 'Monaco', Jolpica says 'Monte Carlo'"
+  },
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 9 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 24 abu-dhabi",
+    "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2024,
+    "check": "stats",
+    "severity": "error",
+    "where": "team ferrari",
+    "detail": "points 653 vs 652"
+  },
+  {
+    "year": 2024,
+    "check": "stats",
+    "severity": "error",
+    "where": "team haas",
+    "detail": "points 64 vs 58"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 8 monaco",
+    "detail": "location 'Monaco', Jolpica says 'Monte Carlo'"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 10 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 24 abu-dhabi",
+    "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2025,
+    "check": "quali",
+    "severity": "error",
+    "where": "R7 emilia-romagna Q BEA",
+    "detail": "position 19 vs 16"
+  },
+  {
+    "year": 2025,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver BOR",
+    "detail": "averageQualifyingPosition = 55 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2025,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver BOR",
+    "detail": "worstQualifyingPosition = 999 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2025,
+    "check": "stats",
+    "severity": "error",
+    "where": "team mercedes",
+    "detail": "constructorPosition 3 vs 2"
+  },
+  {
+    "year": 2025,
+    "check": "stats",
+    "severity": "error",
+    "where": "team red-bull",
+    "detail": "points 492 vs 451; constructorPosition 2 vs 3"
+  },
+  {
+    "year": 2025,
+    "check": "stats",
+    "severity": "error",
+    "where": "team visa-rb",
+    "detail": "points 122 vs 92"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 5 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "error",
+    "where": "round 16",
+    "detail": "name 'Bahrain Grand Prix', expected 'Bahrain Grand Prix in Malaysia'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "error",
+    "where": "round 20",
+    "detail": "name 'S\u00e3o Paulo Grand Prix', expected 'Brazilian Grand Prix'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 23 abu-dhabi",
+    "detail": "location 'Yas Marina', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R6 monaco race HAD",
+    "detail": "position 4 vs 3; points 12.0 vs 15"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R6 monaco race PIA",
+    "detail": "position 5 vs 4; points 10.0 vs 12"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R6 monaco race LAW",
+    "detail": "position 6 vs 5; points 8.0 vs 10"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R6 monaco race LIN",
+    "detail": "position 7 vs 6; points 6.0 vs 8"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R6 monaco race GAS",
+    "detail": "position 3 vs 7; points 15.0 vs 6"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race ANT",
+    "detail": "grid None vs 19"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race RUS",
+    "detail": "grid None vs 2"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race VER",
+    "detail": "grid None vs 5"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race NOR",
+    "detail": "grid None vs 8"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race PIA",
+    "detail": "grid None vs 6"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race HAM",
+    "detail": "grid None vs 4"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race GAS",
+    "detail": "grid None vs 1"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race LIN",
+    "detail": "grid None vs 9"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race COL",
+    "detail": "grid None vs 7"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race TSU",
+    "detail": "grid None vs 15"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race BOR",
+    "detail": "grid None vs 10"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race HUL",
+    "detail": "grid None vs 12"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race SAI",
+    "detail": "grid None vs 13"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race LAW",
+    "detail": "grid None vs 22"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race BEA",
+    "detail": "grid None vs 11"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race OCO",
+    "detail": "grid None vs 14"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race ALB",
+    "detail": "grid None vs 20"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race PER",
+    "detail": "grid None vs 17"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race BOT",
+    "detail": "grid None vs 16"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race STR",
+    "detail": "grid None vs 18"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race ALO",
+    "detail": "grid None vs 21"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "error",
+    "where": "R13 italy race LEC",
+    "detail": "grid None vs 3"
+  },
+  {
+    "year": 2026,
+    "check": "coverage",
+    "severity": "error",
+    "where": "R16 bahrain Q",
+    "detail": "file is for 'Bahrain Grand Prix', expected 'Bahrain Grand Prix in Malaysia'"
+  },
+  {
+    "year": 2026,
+    "check": "coverage",
+    "severity": "error",
+    "where": "R16 bahrain R",
+    "detail": "file is for 'Bahrain Grand Prix', expected 'Bahrain Grand Prix in Malaysia'"
+  },
+  {
+    "year": 2026,
+    "check": "coverage",
+    "severity": "error",
+    "where": "R20 brazil Q",
+    "detail": "file is for 'S\u00e3o Paulo Grand Prix', expected 'Brazilian Grand Prix'"
+  },
+  {
+    "year": 2026,
+    "check": "coverage",
+    "severity": "error",
+    "where": "R20 brazil R",
+    "detail": "file is for 'S\u00e3o Paulo Grand Prix', expected 'Brazilian Grand Prix'"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "driver PIA",
+    "detail": "rebuilt 198 pts vs official 200 (P7)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "driver HAD",
+    "detail": "rebuilt 127 pts vs official 130 (P8)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "driver LAW",
+    "detail": "rebuilt 89 pts vs official 91 (P9)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "driver GAS",
+    "detail": "rebuilt 63 pts vs official 54 (P10)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "driver LIN",
+    "detail": "rebuilt 36 pts vs official 38 (P11)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "team red-bull",
+    "detail": "rebuilt 482 pts vs official 485 (P3)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "team mclaren",
+    "detail": "rebuilt 482 pts vs official 484 (P4)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "team racing-bulls",
+    "detail": "rebuilt 112 pts vs official 116 (P5)"
+  },
+  {
+    "year": 2026,
+    "check": "standings",
+    "severity": "error",
+    "where": "team alpine",
+    "detail": "rebuilt 98 pts vs official 89 (P6)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver VER",
+    "detail": "averageQualifyingPosition = 48.391304347826086 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver VER",
+    "detail": "worstQualifyingPosition = 999 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver PIA",
+    "detail": "points 198 vs 200"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver HAD",
+    "detail": "points 127 vs 130; podiums 2 vs 3"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver LAW",
+    "detail": "points 89 vs 91"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver GAS",
+    "detail": "points 63 vs 54; podiums 1 vs 0"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver LIN",
+    "detail": "points 36 vs 38"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver SAI",
+    "detail": "averageQualifyingPosition = 57.95652173913044 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver SAI",
+    "detail": "worstQualifyingPosition = 999 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver TSU",
+    "detail": "missing from season cache"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver HIR",
+    "detail": "missing from season cache"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver STR",
+    "detail": "averageQualifyingPosition = 64.54545454545455 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver STR",
+    "detail": "worstQualifyingPosition = 999 is impossible (placeholder value leaking into stats)"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "driver CAM",
+    "detail": "missing from season cache"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "team red-bull",
+    "detail": "points 468 vs 485; constructorPosition 4 vs 3"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "team mclaren",
+    "detail": "points 482 vs 484; constructorPosition 3 vs 4"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "team racing-bulls",
+    "detail": "points 125 vs 116"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "team alpine",
+    "detail": "points 98 vs 89"
+  },
+  {
+    "year": 2026,
+    "check": "stats",
+    "severity": "error",
+    "where": "team haas",
+    "detail": "points 31 vs 32"
+  }
+]

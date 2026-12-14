@@ -1,5 +1,189 @@
 {
   "years": {
+    "2024": {
+      "rounds": [
+        {
+          "id": "bahrain",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "saudi-arabia",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "australia",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "japan",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "china",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "miami",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "emilia-romagna",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "monaco",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "canada",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "spain",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "austria",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "great-britain",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "hungary",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "belgium",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "netherlands",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "italy",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "azerbaijan",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "singapore",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "united-states",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "mexico",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "brazil",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "las-vegas",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "qatar",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "abu-dhabi",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        }
+      ]
+    },
     "2025": {
       "rounds": [
         {
@@ -174,7 +358,8 @@
           "sessions": [
             "Q",
             "R",
-            "S"
+            "S",
+            "SQ"
           ]
         },
         {
@@ -277,11 +462,85 @@
           "id": "netherlands",
           "sessions": [
             "Q",
-            "R"
+            "R",
+            "S",
+            "SQ"
           ]
         },
         {
           "id": "italy",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "madrid",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "azerbaijan",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "bahrain",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "singapore",
+          "sessions": [
+            "Q",
+            "R",
+            "S",
+            "SQ"
+          ]
+        },
+        {
+          "id": "united-states",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "mexico",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "brazil",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "las-vegas",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "qatar",
+          "sessions": [
+            "Q",
+            "R"
+          ]
+        },
+        {
+          "id": "abu-dhabi",
           "sessions": [
             "Q",
             "R"
