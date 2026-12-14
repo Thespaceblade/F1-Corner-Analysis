@@ -96,7 +96,7 @@ DATABASE_URL=your_neon_database_url
 ```
 
 If not using a database, the application will use file-based data from `public/data/sessions/` in local development.
-On Vercel, file-backed session loading is intentionally disabled for reliability/size constraints; configure `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) or `REMOTE_DATA_URL`.
+The production site on Azure also uses the file-backed data, which ships inside the container image. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
 
 **For Chatbot Feature** (optional):
 ```env
@@ -161,9 +161,9 @@ npm start
 The app is hosted on Azure Container Apps from a Docker image that includes the session data.
 See [infra/README.md](infra/README.md) for resources, deploys and secrets.
 
-## First-time setup: Supabase + Vercel (beginner checklist)
+## Optional: Postgres data source
 
-If this is your first deployment, follow this exact order:
+The site does not need a database. To serve sessions from Postgres instead of files:
 
 1. **Create a Supabase project** and copy the Postgres connection string.
 2. **Create tables** by running `scripts/sql/schema.sql` in Supabase SQL editor.
@@ -176,10 +176,10 @@ If this is your first deployment, follow this exact order:
    ```bash
    DATABASE_URL="your_supabase_postgres_url" npm run db:verify
    ```
-5. **In Vercel project settings → Environment Variables**, add:
+5. **Set these environment variables on the app** (for Azure: `az containerapp update --set-env-vars ...`):
    - `DATA_SOURCE=database`
    - `DATABASE_URL=<your_supabase_postgres_url>` (or `SUPABASE_DB_URL`)
-6. Redeploy Vercel and test:
+6. Redeploy and test:
    - `/api/sessions/index`
    - `/api/sessions/2025/australia/Q`
 
@@ -489,9 +489,9 @@ The application provides detailed corner-by-corner analysis:
 - **AI/ML**: Google Gemini AI (Generative AI)
 - **Markdown**: react-markdown, remark-gfm (for chatbot responses)
 - **Data Processing**: Python 3.8+, FastF1, Pandas, NumPy
-- **Database**: Neon (PostgreSQL) with JSON file fallback
+- **Data**: JSON session files (optional PostgreSQL)
 - **Styling**: Tailwind CSS
-- **Deployment**: Vercel
+- **Deployment**: Azure Container Apps (Docker), GitHub Actions
 - **Build Tools**: TypeScript, Webpack (via Next.js)
 
 ## License
