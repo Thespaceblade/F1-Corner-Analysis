@@ -11,6 +11,7 @@ app reads it from disk. No database or remote data server is needed for the webs
 | Container Apps environment | `cae-f1-corner-analysis` |
 | Container registry (Basic) | `f1corneranalysis17975` |
 | Log Analytics (30 days, 0.1 GB/day cap) | `log-f1-corner-analysis` |
+| GitHub deploy identity (federated, `main` only; Contributor on the RG, AcrPush) | `id-github-deploy` |
 
 URL: https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io
 
@@ -35,7 +36,7 @@ az containerapp update -g rg-f1-corner-analysis -n f1-corner-analysis --image f1
 ## Automatic deploys (GitHub Actions)
 
 `.github/workflows/deploy-azure.yml` builds, pushes and rolls out on every push to `main`.
-It stays skipped until these exist in the GitHub repo settings:
+It stays skipped unless these exist in the GitHub repo settings (all set on 2026-12-14, using `id-github-deploy`):
 
 - Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` for an identity with a
   federated credential for `repo:Thespaceblade/F1-Corner-Analysis:ref:refs/heads/main`, holding
