@@ -42,7 +42,7 @@ A web application for analyzing Formula 1 corner telemetry data. This project pr
 - **AI-Powered Chatbot**: Natural language interface for querying F1 data
   - Ask questions about corner performance, driver statistics, and session data
   - Context-aware responses based on current track, session, and drivers
-  - Powered by Google Gemini AI with fallback response generation
+  - Powered by Azure OpenAI with fallback response generation
   - Markdown-formatted responses with structured data display
   - Improved error handling with user-friendly messages
   - Enhanced query classification with better driver/track name recognition
@@ -96,14 +96,15 @@ DATABASE_URL=your_neon_database_url
 ```
 
 If not using a database, the application will use file-based data from `public/data/sessions/` in local development.
-On Vercel, file-backed session loading is intentionally disabled for reliability/size constraints; configure `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) or `REMOTE_DATA_URL`.
+The production site on Azure also uses the file-backed data, which ships inside the container image. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
 
 **For Chatbot Feature** (optional):
 ```env
-GEMINI_API_KEY=your_google_gemini_api_key
+AZURE_OPENAI_ENDPOINT=https://aoai-f1-corner-analysis.openai.azure.com/
+AZURE_OPENAI_DEPLOYMENT=gpt-4.1-mini
 ```
 
-The chatbot feature requires a Google Gemini API key. You can get one from [Google AI Studio](https://aistudio.google.com/app/apikey). If not configured, the chatbot will display an error message when used.
+The chatbot classifies questions with Azure OpenAI. Auth is keyless: run `az login` locally (your account needs the "Cognitive Services OpenAI User" role on the resource). If not configured, the chatbot falls back to basic keyword classification.
 
 ## Usage
 
@@ -156,25 +157,14 @@ npm run build
 npm start
 ```
 
-### Deployment on Vercel
+### Deployment on Azure
 
-The application is configured for deployment on Vercel:
+The app is hosted on Azure Container Apps from a Docker image that includes the session data.
+See [infra/README.md](infra/README.md) for resources, deploys and secrets.
 
-1. **Build Configuration**: Vercel automatically detects Next.js and runs `npm run build`
-2. **API Routes**: API routes are marked as dynamic to prevent static generation issues
-3. **Build Artifacts**: The `.next/` directory is excluded from git and built on Vercel
-4. **Environment Variables**: Set any required environment variables in Vercel dashboard
-5. **Public Data**: The `public/data/sessions/` directory is included in deployment
+## Optional: Postgres data source
 
-**Important Notes**:
-- The `.next/` directory should NOT be committed to git (it's in `.gitignore`)
-- Vercel will build the application from source during deployment
-- If you encounter build issues, ensure all dependencies are in `package.json`
-- API routes use `export const dynamic = 'force-dynamic'` to prevent static generation
-
-## First-time setup: Supabase + Vercel (beginner checklist)
-
-If this is your first deployment, follow this exact order:
+The site does not need a database. To serve sessions from Postgres instead of files:
 
 1. **Create a Supabase project** and copy the Postgres connection string.
 2. **Create tables** by running `scripts/sql/schema.sql` in Supabase SQL editor.
@@ -187,15 +177,15 @@ If this is your first deployment, follow this exact order:
    ```bash
    DATABASE_URL="your_supabase_postgres_url" npm run db:verify
    ```
-5. **In Vercel project settings → Environment Variables**, add:
+5. **Set these environment variables on the app** (for Azure: `az containerapp update --set-env-vars ...`):
    - `DATA_SOURCE=database`
    - `DATABASE_URL=<your_supabase_postgres_url>` (or `SUPABASE_DB_URL`)
-6. Redeploy Vercel and test:
+6. Redeploy and test:
    - `/api/sessions/index`
    - `/api/sessions/2025/australia/Q`
 
 If the chatbot is enabled, also set:
-- `GEMINI_API_KEY`
+- `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`
 
 ## Project Structure
 
@@ -497,12 +487,12 @@ The application provides detailed corner-by-corner analysis:
 
 - **Frontend**: Next.js 13, React 18, TypeScript
 - **Visualization**: Recharts
-- **AI/ML**: Google Gemini AI (Generative AI)
+- **AI/ML**: Azure OpenAI (gpt-4.1-mini)
 - **Markdown**: react-markdown, remark-gfm (for chatbot responses)
 - **Data Processing**: Python 3.8+, FastF1, Pandas, NumPy
-- **Database**: Neon (PostgreSQL) with JSON file fallback
+- **Data**: JSON session files (optional PostgreSQL)
 - **Styling**: Tailwind CSS
-- **Deployment**: Vercel
+- **Deployment**: Azure Container Apps (Docker), GitHub Actions
 - **Build Tools**: TypeScript, Webpack (via Next.js)
 
 ## License
@@ -533,7 +523,6 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 - [FastF1](https://github.com/theOehrly/Fast-F1) for F1 data access
 - Formula 1 for providing official data through their API
-- [Google Gemini AI](https://ai.google.dev/) for natural language processing capabilities
 
 ## Recent Updates
 
@@ -557,7 +546,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
   - Delete corner functionality with automatic renumbering
   - Zoom and pan controls
   - Saves directly to tracks.json
-- **AI-Powered Chatbot**: Natural language interface for querying F1 data using Google Gemini AI
+- **AI-Powered Chatbot**: Natural language interface for querying F1 data using Azure OpenAI
   - Markdown-formatted responses with structured data display
   - Improved error handling with user-friendly messages
   - Fallback response generation when AI API fails

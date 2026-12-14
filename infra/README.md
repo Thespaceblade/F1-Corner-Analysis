@@ -1,0 +1,51 @@
+# Azure hosting
+
+The site runs on **Azure Container Apps** (Azure for Students subscription, North Central US).
+The 1 GB of session JSON in `public/data/sessions` ships inside the container image, so the
+app reads it from disk. No database or remote data server is needed for the website.
+
+| Resource | Name |
+|---|---|
+| Resource group | `rg-f1-corner-analysis` |
+| Container App (scale to zero, 0.5 vCPU / 1 GiB) | `f1-corner-analysis` |
+| Container Apps environment | `cae-f1-corner-analysis` |
+| Container registry (Basic) | `f1corneranalysis17975` |
+| Log Analytics (30 days, 0.1 GB/day cap) | `log-f1-corner-analysis` |
+| Azure OpenAI (chatbot) | `aoai-f1-corner-analysis` |
+| GitHub deploy identity (federated, `main` only; Contributor on the RG, AcrPush) | `id-github-deploy` |
+
+URL: https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io
+
+The app scales to zero when idle, so the first request after a quiet period is a cold start.
+
+## Chatbot model (Azure OpenAI)
+
+Resource `aoai-f1-corner-analysis`, deployment `gpt-4.1-mini` (GlobalStandard, 20K tokens/min).
+No API key: the Container App's managed identity has "Cognitive Services OpenAI User" on the resource.
+The app reads `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`.
+
+gpt-4.1-nano would be cheaper, but this subscription has 0 quota for it. To switch later, request
+quota, add a `gpt-4.1-nano` deployment, and update `AZURE_OPENAI_DEPLOYMENT`.
+
+## Manual deploy
+
+```bash
+az acr login -n f1corneranalysis17975
+docker build --platform linux/amd64 -t f1corneranalysis17975.azurecr.io/f1-corner-analysis:manual .
+docker push f1corneranalysis17975.azurecr.io/f1-corner-analysis:manual
+az containerapp update -g rg-f1-corner-analysis -n f1-corner-analysis --image f1corneranalysis17975.azurecr.io/f1-corner-analysis:manual
+```
+
+## Automatic deploys (GitHub Actions)
+
+`.github/workflows/deploy-azure.yml` builds, pushes and rolls out on every push to `main`.
+It stays skipped unless these exist in the GitHub repo settings (all set on 2026-12-14, using `id-github-deploy`):
+
+- Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` for an identity with a
+  federated credential for `repo:Thespaceblade/F1-Corner-Analysis:ref:refs/heads/main`, holding
+  `Contributor` on the resource group and `AcrPush` on the registry.
+- Variable `AZURE_DEPLOY_ENABLED` = `true`.
+
+## Recreate from scratch
+
+`SUBSCRIPTION=<id> ./infra/provision.sh`
