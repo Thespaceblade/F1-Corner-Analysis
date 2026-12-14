@@ -11,18 +11,21 @@ app reads it from disk. No database or remote data server is needed for the webs
 | Container Apps environment | `cae-f1-corner-analysis` |
 | Container registry (Basic) | `f1corneranalysis17975` |
 | Log Analytics (30 days, 0.1 GB/day cap) | `log-f1-corner-analysis` |
+| Azure OpenAI (chatbot) | `aoai-f1-corner-analysis` |
 | GitHub deploy identity (federated, `main` only; Contributor on the RG, AcrPush) | `id-github-deploy` |
 
 URL: https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io
 
 The app scales to zero when idle, so the first request after a quiet period is a cold start.
 
-## Gemini key (chatbot)
+## Chatbot model (Azure OpenAI)
 
-```bash
-az containerapp secret set -g rg-f1-corner-analysis -n f1-corner-analysis --secrets gemini-api-key=<your key>
-az containerapp update -g rg-f1-corner-analysis -n f1-corner-analysis --set-env-vars GEMINI_API_KEY=secretref:gemini-api-key
-```
+Resource `aoai-f1-corner-analysis`, deployment `gpt-4.1-mini` (GlobalStandard, 20K tokens/min).
+No API key: the Container App's managed identity has "Cognitive Services OpenAI User" on the resource.
+The app reads `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`.
+
+gpt-4.1-nano would be cheaper, but this subscription has 0 quota for it. To switch later, request
+quota, add a `gpt-4.1-nano` deployment, and update `AZURE_OPENAI_DEPLOYMENT`.
 
 ## Manual deploy
 

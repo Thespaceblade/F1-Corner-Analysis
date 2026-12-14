@@ -24,9 +24,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Note: We're using insight-based responses, so Gemini API key is optional
-    // The insight generator doesn't require the API key
-    // Gemini API key is only needed if we want to re-enable Gemini-based responses
+    // Only query classification calls the LLM (Azure OpenAI, lib/chatbot/llm.ts);
+    // answers come from the insight generator, which needs no model.
 
     // Step 1: Classify the query
     let classifiedQuery
@@ -146,7 +145,7 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // Step 3: Generate response using Gemini
+    // Step 3: Generate the response from insights
     let response
     try {
       response = await generateResponse(

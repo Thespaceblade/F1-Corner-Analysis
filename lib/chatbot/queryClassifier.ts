@@ -1,8 +1,8 @@
 /**
- * Query classification using Gemini API
+ * Query classification using Azure OpenAI (see ./llm.ts)
  */
 
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import { completePrompt, isLlmConfigured } from './llm'
 import {
   ClassifiedQuery,
   QueryIntent,
@@ -11,25 +11,19 @@ import {
 } from './types'
 import { buildClassificationPrompt } from './prompts'
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
-
 export async function classifyQuery(
   query: string,
   context?: ConversationContext
 ): Promise<ClassifiedQuery> {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY environment variable is not set')
+  if (!isLlmConfigured()) {
+    throw new Error('Azure OpenAI is not configured (AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_DEPLOYMENT)')
   }
 
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' })
     const prompt = buildClassificationPrompt(query, context)
+    const text = await completePrompt(prompt)
 
-    const result = await model.generateContent(prompt)
-    const response = await result.response
-    const text = response.text()
-
-    // Parse JSON response from Gemini
+    // Parse JSON response from the model
     const parsed = parseIntentResponse(text)
 
     return {
@@ -52,7 +46,7 @@ function parseIntentResponse(text: string): {
 } {
   try {
     // Try to extract JSON from the response
-    // Gemini might wrap JSON in markdown code blocks
+    // The model might wrap JSON in markdown code blocks
     const jsonMatch = text.match(/```json\s*([\s\S]*?)\s*```/) || 
                      text.match(/```\s*([\s\S]*?)\s*```/) ||
                      text.match(/\{[\s\S]*\}/)

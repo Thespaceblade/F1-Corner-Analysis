@@ -42,7 +42,7 @@ A web application for analyzing Formula 1 corner telemetry data. This project pr
 - **AI-Powered Chatbot**: Natural language interface for querying F1 data
   - Ask questions about corner performance, driver statistics, and session data
   - Context-aware responses based on current track, session, and drivers
-  - Powered by Google Gemini AI with fallback response generation
+  - Powered by Azure OpenAI with fallback response generation
   - Markdown-formatted responses with structured data display
   - Improved error handling with user-friendly messages
   - Enhanced query classification with better driver/track name recognition
@@ -100,10 +100,11 @@ The production site on Azure also uses the file-backed data, which ships inside 
 
 **For Chatbot Feature** (optional):
 ```env
-GEMINI_API_KEY=your_google_gemini_api_key
+AZURE_OPENAI_ENDPOINT=https://aoai-f1-corner-analysis.openai.azure.com/
+AZURE_OPENAI_DEPLOYMENT=gpt-4.1-mini
 ```
 
-The chatbot feature requires a Google Gemini API key. You can get one from [Google AI Studio](https://aistudio.google.com/app/apikey). If not configured, the chatbot will display an error message when used.
+The chatbot classifies questions with Azure OpenAI. Auth is keyless: run `az login` locally (your account needs the "Cognitive Services OpenAI User" role on the resource). If not configured, the chatbot falls back to basic keyword classification.
 
 ## Usage
 
@@ -184,7 +185,7 @@ The site does not need a database. To serve sessions from Postgres instead of fi
    - `/api/sessions/2025/australia/Q`
 
 If the chatbot is enabled, also set:
-- `GEMINI_API_KEY`
+- `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`
 
 ## Project Structure
 
@@ -486,7 +487,7 @@ The application provides detailed corner-by-corner analysis:
 
 - **Frontend**: Next.js 13, React 18, TypeScript
 - **Visualization**: Recharts
-- **AI/ML**: Google Gemini AI (Generative AI)
+- **AI/ML**: Azure OpenAI (gpt-4.1-mini)
 - **Markdown**: react-markdown, remark-gfm (for chatbot responses)
 - **Data Processing**: Python 3.8+, FastF1, Pandas, NumPy
 - **Data**: JSON session files (optional PostgreSQL)
@@ -522,7 +523,6 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 - [FastF1](https://github.com/theOehrly/Fast-F1) for F1 data access
 - Formula 1 for providing official data through their API
-- [Google Gemini AI](https://ai.google.dev/) for natural language processing capabilities
 
 ## Recent Updates
 
@@ -546,7 +546,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
   - Delete corner functionality with automatic renumbering
   - Zoom and pan controls
   - Saves directly to tracks.json
-- **AI-Powered Chatbot**: Natural language interface for querying F1 data using Google Gemini AI
+- **AI-Powered Chatbot**: Natural language interface for querying F1 data using Azure OpenAI
   - Markdown-formatted responses with structured data display
   - Improved error handling with user-friendly messages
   - Fallback response generation when AI API fails
