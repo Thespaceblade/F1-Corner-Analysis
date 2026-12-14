@@ -1,3 +1,4 @@
+import calendar2024 from '../public/data/calendar2024.json'
 import calendar2025 from '../public/data/calendar2025.json'
 import calendar2026 from '../public/data/calendar2026.json'
 
@@ -13,6 +14,7 @@ export type CalendarRound = {
   country?: string
   countryCode?: string
   status?: CalendarRoundStatus
+  sprint?: boolean
 }
 
 export type SeasonCalendar = {
@@ -21,6 +23,7 @@ export type SeasonCalendar = {
 }
 
 const CALENDARS: Record<number, SeasonCalendar> = {
+  2024: calendar2024 as SeasonCalendar,
   2025: calendar2025 as SeasonCalendar,
   2026: calendar2026 as SeasonCalendar,
 }
