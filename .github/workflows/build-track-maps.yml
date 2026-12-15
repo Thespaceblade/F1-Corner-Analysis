@@ -1,0 +1,44 @@
+name: Build track maps
+
+# Rebuilds a circuit's SVG map and tracks.json corners from OpenF1 positions and
+# official MultiViewer corner data. Run it by hand when a new circuit joins the
+# calendar; the outputs come back as an artifact to review and commit.
+on:
+  workflow_dispatch:
+    inputs:
+      year: { description: "Season", required: true, default: "2026" }
+      match: { description: "OpenF1 location/circuit/country text, comma separated", required: true }
+      track_id: { description: "tracks.json key", required: true }
+      name: { description: "Display name", required: true }
+      svg: { description: "SVG file name in public/Tracks", required: true }
+  push:
+    branches: [claude/project-thread-5ms5af]
+    paths: [scripts/tracks/**, .github/workflows/build-track-maps.yml]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install numpy
+      - name: Build from inputs
+        if: github.event_name == 'workflow_dispatch'
+        run: >
+          python -m scripts.tracks.build_track_geometry --year "${{ inputs.year }}" --match "${{ inputs.match }}"
+          --track-id "${{ inputs.track_id }}" --name "${{ inputs.name }}" --svg "${{ inputs.svg }}"
+      - name: Build Madring and Sepang
+        if: github.event_name == 'push'
+        run: |
+          python -m scripts.tracks.build_track_geometry --year 2026 --match madrid,madring \
+            --track-id madrid --name "Spanish Grand Prix" --svg madrid.svg
+          python -m scripts.tracks.build_track_geometry --year 2026 --match sepang,kuala lumpur,malaysia \
+            --track-id sepang --name "Bahrain Grand Prix (Sepang)" --svg sepang.svg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: track-maps
+          path: |
+            public/Tracks/*.svg
+            public/data/tracks.json
+            reports/track-geometry/
