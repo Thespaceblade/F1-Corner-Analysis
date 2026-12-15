@@ -28,6 +28,7 @@ env:
     scripts/data_fetching/ingest_summary.py
     scripts/validation/verify_season_data.py
     scripts/validation/check_data_files.py
+    scripts/etl/session_parquet.py
     tests/python
 
 jobs:
@@ -38,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The pipeline tests need no session data; skip the 1 GB of JSON.
+          # The pipeline tests need no session data or web code.
           sparse-checkout: |
             scripts
             tests

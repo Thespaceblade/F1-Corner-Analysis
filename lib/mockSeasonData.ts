@@ -20,6 +20,7 @@ import { getTeamForDriver } from './driverAssignments'
 import { getTeamIdFromName } from './seasonMetadata'
 import { isDatabaseEnabled } from './db'
 import { loadCalendarRoundsFromDatabase, loadSessionPayloadFromDatabase } from './databaseData'
+import { isParquetEnabled, loadSessionPayloadFromParquet, ParquetNotFoundError } from './parquetData'
 import { getCalendarForYear } from './calendarData'
 import { sessionMatchesRound } from './sessionEventGuard'
 import fs from 'fs'
@@ -232,6 +233,16 @@ async function loadSessionData(
         round: trackId,
         session,
       })
+    }
+
+    if (isParquetEnabled()) {
+      try {
+        // Season aggregation needs classification and lap times, not corners.
+        return await loadSessionPayloadFromParquet({ year, round: trackId, session, includeCorners: false })
+      } catch (error) {
+        if (error instanceof ParquetNotFoundError) return null
+        throw error
+      }
     }
 
     const sessionPath = path.join(

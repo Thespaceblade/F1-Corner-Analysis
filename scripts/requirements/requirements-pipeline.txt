@@ -1,9 +1,11 @@
-# Data pipeline: backfill_seasons.py, verify_season_data.py, ingest_summary.py
+# Data pipeline: backfill_seasons.py, verify_season_data.py, ingest_summary.py, etl/session_parquet.py
 # Install with: pip install -r scripts/requirements/requirements-pipeline.txt
 fastf1>=3.6,<4
 numpy>=1.26
 pandas>=2.1
 pytest>=8
-# Analytics (scripts/analytics): pace model and Parquet backend
+# Parquet dataset (scripts/etl) and the analytics Parquet backend
+pyarrow>=16
+duckdb>=1.1
+# Analytics (scripts/analytics): pace model
 scikit-learn>=1.4
-pyarrow>=15

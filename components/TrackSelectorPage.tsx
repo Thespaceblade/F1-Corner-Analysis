@@ -590,12 +590,12 @@ export default function TrackSelectorPage() {
           }
         }
 
-        const raceRes = await fetch(`/data/sessions/${selectedYear}/${selected.id}/R/session.json`)
+        const raceRes = await fetch(`/api/sessions/${selectedYear}/${selected.id}/R?summary=1`)
         const raceData = raceRes.ok ? await raceRes.json() : null
 
         let qualiData = null
         if (selected.sessions.includes('Q')) {
-          const qualiRes = await fetch(`/data/sessions/${selectedYear}/${selected.id}/Q/session.json`)
+          const qualiRes = await fetch(`/api/sessions/${selectedYear}/${selected.id}/Q?summary=1`)
           qualiData = qualiRes.ok ? await qualiRes.json() : null
         }
 

@@ -18,9 +18,10 @@ dist/
 .vercel/
 out/
 
-# Generated telemetry datasets (keep tracked once generated)
-#!public/data/sessions/
-public/data/sessions/__generated_cache__/
+# Session data lives in Azure Blob storage as Parquet (scripts/etl/README.md).
+# Pull it with npm run data:pull; export JSON with npm run data:export.
+public/data/sessions/
+data/parquet/
 
 # Cache directories
 cache/

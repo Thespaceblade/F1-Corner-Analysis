@@ -1,8 +1,8 @@
 # Azure hosting
 
 The site runs on **Azure Container Apps** (Azure for Students subscription, North Central US).
-The 1 GB of session JSON in `public/data/sessions` ships inside the container image, so the
-app reads it from disk. No database or remote data server is needed for the website.
+Session data is a Parquet dataset in Azure Blob storage (see `scripts/etl/README.md`). The app
+reads it with DuckDB through its managed identity and caches the files it uses on local disk.
 
 | Resource | Name |
 |---|---|
@@ -10,6 +10,7 @@ app reads it from disk. No database or remote data server is needed for the webs
 | Container App (scale to zero, 0.5 vCPU / 1 GiB) | `f1-corner-analysis` |
 | Container Apps environment | `cae-f1-corner-analysis` |
 | Container registry (Basic) | `f1corneranalysis17975` |
+| Storage account (Standard LRS, Hot, Entra ID auth only) / container | `f1cornerdata17975` / `f1-data` |
 | Log Analytics (30 days, 0.1 GB/day cap) | `log-f1-corner-analysis` |
 | Azure OpenAI (chatbot) | `aoai-f1-corner-analysis` |
 | GitHub deploy identity (federated, `main` only; Contributor on the RG, AcrPush) | `id-github-deploy` |
@@ -26,6 +27,14 @@ The app reads `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`.
 
 gpt-4.1-nano would be cheaper, but this subscription has 0 quota for it. To switch later, request
 quota, add a `gpt-4.1-nano` deployment, and update `AZURE_OPENAI_DEPLOYMENT`.
+
+## Data storage
+
+`infra/provision-storage.sh` creates the storage account, gives the Container App
+`Storage Blob Data Reader` and `id-github-deploy` `Storage Blob Data Contributor` on the
+container, uploads the dataset, sets `DATA_SOURCE=parquet` and `PARQUET_BLOB_URL` on the
+Container App, and sets the repo variable `AZURE_STORAGE_ACCOUNT` that the ingest workflow uses.
+Shared keys and anonymous access are off.
 
 ## Manual deploy
 
