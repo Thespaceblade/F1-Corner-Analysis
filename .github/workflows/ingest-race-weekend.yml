@@ -1,8 +1,10 @@
 name: Ingest race weekend data
 
-# Pulls the Parquet dataset from Azure Blob storage, fetches every finished
-# session that is missing, re-runs the data checks, uploads the new Parquet
-# files and opens (or updates) one PR with the rebuilt caches for review.
+# Pulls the silver Parquet dataset from Azure Blob storage, fetches every
+# finished session that is missing, archives the raw API responses (bronze),
+# rebuilds silver and the dbt gold tables, re-runs the data checks, uploads
+# what changed and opens (or updates) one PR with the rebuilt caches for review.
+# See the Architecture section of README.md for the layers.
 # New sessions show up on the site once that PR merges (the sessions index and
 # season caches ship with the app); re-fetched sessions update right away.
 # Sources: OpenF1 for laps and telemetry, Jolpica for the official
@@ -60,10 +62,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: scripts/requirements/requirements-pipeline.txt
+          cache-dependency-path: |
+            scripts/requirements/requirements-pipeline.txt
+            scripts/requirements/requirements-dbt.txt
 
       - name: Install pipeline dependencies
-        run: pip install -r scripts/requirements/requirements-pipeline.txt
+        run: pip install -r scripts/requirements/requirements-pipeline.txt -r scripts/requirements/requirements-dbt.txt
 
       - name: Unit tests for the pipeline scripts
         run: python -m pytest -q tests/python
@@ -81,11 +85,11 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Pull the Parquet dataset and export session JSON
+      - name: Pull the silver dataset and export session JSON
         run: |
-          scripts/etl/pull-parquet.sh data/parquet
+          scripts/etl/pull-layer.sh silver data/silver
           # The fetch and check scripts work on session.json files.
-          python scripts/etl/session_parquet.py export --parquet data/parquet --out public/data/sessions
+          python scripts/etl/session_parquet.py export --parquet data/silver --out public/data/sessions
 
       - name: Pick seasons
         id: seasons
@@ -107,6 +111,8 @@ jobs:
         id: fetch
         run: |
           mkdir -p "$WORK"
+          # Every raw response newer than this marker goes to bronze.
+          touch "$WORK/fetch-start"
           set +e
           python scripts/data_fetching/backfill_seasons.py \
             --years ${{ steps.seasons.outputs.fetch }} \
@@ -115,10 +121,19 @@ jobs:
             --summary-json "$WORK/summary.json"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
-      - name: Convert to Parquet
+      # Bronze is the raw record of what the APIs returned, so it is kept even
+      # when the checks below fail. Append only: each run is its own ingest_date.
+      - name: Archive raw API responses (bronze)
+        run: |
+          python scripts/etl/bronze.py stage --newer-than "$WORK/fetch-start" --changed-list "$WORK/changed-bronze.txt"
+          if [ -s "$WORK/changed-bronze.txt" ]; then
+            scripts/etl/push-layer.sh bronze "$WORK/changed-bronze.txt"
+          fi
+
+      - name: Convert to Parquet (silver)
         run: |
           python scripts/etl/session_parquet.py build --sessions public/data/sessions \
-            --out data/parquet --changed-list "$WORK/changed-parquet.txt"
+            --out data/silver --changed-list "$WORK/changed-parquet.txt"
           cat "$WORK/changed-parquet.txt"
 
       - name: Anything new?
@@ -152,6 +167,16 @@ jobs:
           node scripts/buildDataCaches.cjs
           kill "$server" || true
 
+      # dbt models and data tests over the whole silver dataset. A failing test
+      # stops silver and gold from being uploaded, like a failing check below.
+      - name: Build gold tables (dbt)
+        id: gold
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          set +e
+          scripts/etl/build-gold.sh build 2>&1 | tee "$WORK/dbt.log"
+          echo "exit=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
       - name: Rebuild analytics (corner comparisons, tyre wear, pace model)
         if: steps.changed.outputs.yes == 'true'
         run: python -m scripts.analytics.build_analytics
@@ -165,15 +190,18 @@ jobs:
           python scripts/validation/verify_season_data.py --years $years --fresh
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
-      - name: Upload new Parquet files
+      - name: Upload silver and gold
         id: upload
-        # Same rule as the failure step below: exit 1 means a real data error.
-        if: steps.changed.outputs.yes == 'true' && steps.verify.outputs.exit != '1'
+        # Same rule as the failure step below: verifier exit 1 means a real data
+        # error, and any dbt failure (model or error-level test) blocks too.
+        if: steps.changed.outputs.yes == 'true' && steps.verify.outputs.exit != '1' && steps.gold.outputs.exit == '0'
         run: |
           if [ -s "$WORK/changed-parquet.txt" ]; then
-            scripts/etl/push-parquet.sh "$WORK/changed-parquet.txt"
+            scripts/etl/push-layer.sh silver "$WORK/changed-parquet.txt"
             echo "uploaded=true" >> "$GITHUB_OUTPUT"
           fi
+          # Gold is a handful of small files, rebuilt in full each run.
+          scripts/etl/push-layer.sh gold
 
       - name: Write PR text
         if: steps.changed.outputs.yes == 'true'
@@ -186,10 +214,17 @@ jobs:
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --body-out "$WORK/pr-body.md" --title-out "$WORK/pr-title.txt"
           if [ "${{ steps.upload.outputs.uploaded }}" = "true" ]; then
-            printf '\n### Parquet\n\nUploaded %s changed files to Blob storage (%s/f1-data/parquet).\n' \
+            printf '\n### Data layers\n\nUploaded %s changed silver files and the gold tables to Blob storage (%s/f1-data).\n' \
               "$(grep -vc '^manifest.json$' "$WORK/changed-parquet.txt")" "$AZURE_STORAGE_ACCOUNT" >> "$WORK/pr-body.md"
           elif [ -s "$WORK/changed-parquet.txt" ]; then
-            printf '\n### Parquet\n\nNot uploaded: the data checks failed. Fix and re-run the workflow.\n' >> "$WORK/pr-body.md"
+            printf '\n### Data layers\n\nSilver and gold not uploaded: the data checks or dbt tests failed (dbt exit %s). Fix and re-run the workflow.\n' \
+              "${{ steps.gold.outputs.exit }}" >> "$WORK/pr-body.md"
+          fi
+          if [ -s "$WORK/changed-bronze.txt" ]; then
+            printf 'Archived %s raw API responses to bronze.\n' "$(grep -vc '_manifest.json$' "$WORK/changed-bronze.txt")" >> "$WORK/pr-body.md"
+          fi
+          if [ -f "$WORK/dbt.log" ]; then
+            { printf '\n<details><summary>dbt build</summary>\n\n```\n'; grep -E 'PASS=|WARN |FAIL |ERROR ' "$WORK/dbt.log" | sed 's/\x1b\[[0-9;]*m//g' | tail -20; printf '```\n</details>\n'; } >> "$WORK/pr-body.md"
           fi
           echo "TITLE=$(cat "$WORK/pr-title.txt")" >> "$GITHUB_ENV"
           cat "$WORK/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
@@ -223,7 +258,7 @@ jobs:
           echo "Started CI for $INGEST_BRANCH (${{ steps.pr.outputs.pull-request-head-sha }}): ${{ steps.pr.outputs.pull-request-url }}"
 
       - name: Fail the run if checks or fetches failed
-        if: steps.fetch.outputs.exit != '0' || steps.verify.outputs.exit == '1'
+        if: steps.fetch.outputs.exit != '0' || steps.verify.outputs.exit == '1' || (steps.gold.outputs.exit != '' && steps.gold.outputs.exit != '0')
         run: |
-          echo "::error::fetch exit ${{ steps.fetch.outputs.exit }}, checks exit ${{ steps.verify.outputs.exit }}. See the PR body or step summary."
+          echo "::error::fetch exit ${{ steps.fetch.outputs.exit }}, checks exit ${{ steps.verify.outputs.exit }}, dbt exit ${{ steps.gold.outputs.exit }}. See the PR body or step summary."
           exit 1

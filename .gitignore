@@ -18,10 +18,17 @@ dist/
 .vercel/
 out/
 
-# Session data lives in Azure Blob storage as Parquet (scripts/etl/README.md).
-# Pull it with npm run data:pull; export JSON with npm run data:export.
+# Session data lives in Azure Blob storage in bronze, silver and gold layers
+# (see the Architecture section of README.md). Pull silver with npm run
+# data:pull; export JSON with npm run data:export; build gold with npm run data:gold.
 public/data/sessions/
-data/parquet/
+/data/
+
+# dbt build output
+transform/target/
+transform/logs/
+transform/dbt_packages/
+/logs/
 
 # Cache directories
 cache/

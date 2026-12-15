@@ -20,7 +20,7 @@ All reads go through `data_access.py`. `get_store()` returns:
 | `F1_DATA_BACKEND` | Store | Reads |
 |---|---|---|
 | `json` (default) | `JsonSessionStore` | `public/data/sessions/{year}/{round}/{session}/session.json` |
-| `parquet` | `ParquetSessionStore` | `$F1_PARQUET_ROOT/{table}/year=…/round=…/session=…/*.parquet` (default root `data/parquet`) |
+| `parquet` | `ParquetSessionStore` | `$F1_PARQUET_ROOT/{table}/year=…/round=…/session=…/*.parquet` (default root `data/silver`) |
 
 Both return the same DataFrames (session.json field names plus `year`, `round`,
 `roundNumber`, `session`), so the analysis modules don't care which is used.

@@ -32,7 +32,7 @@ quota, add a `gpt-4.1-nano` deployment, and update `AZURE_OPENAI_DEPLOYMENT`.
 
 `infra/provision-storage.sh` creates the storage account, gives the Container App
 `Storage Blob Data Reader` and `id-github-deploy` `Storage Blob Data Contributor` on the
-container, uploads the dataset, sets `DATA_SOURCE=parquet` and `PARQUET_BLOB_URL` on the
+container, uploads silver and gold (see the Architecture section of the main README), sets `DATA_SOURCE=parquet` and `PARQUET_BLOB_URL` on the
 Container App, and sets the repo variable `AZURE_STORAGE_ACCOUNT` that the ingest workflow uses.
 Shared keys and anonymous access are off.
 

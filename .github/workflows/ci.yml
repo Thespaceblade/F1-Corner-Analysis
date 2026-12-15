@@ -29,7 +29,9 @@ env:
     scripts/validation/verify_season_data.py
     scripts/validation/check_data_files.py
     scripts/etl/session_parquet.py
+    scripts/etl/bronze.py
     tests/python
+    tests/dbt
 
 jobs:
   python:
@@ -59,6 +61,37 @@ jobs:
 
       - name: Unit tests (pytest)
         run: python -m pytest -q tests/python
+
+  gold:
+    name: dbt models and tests (gold layer)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            tests
+            transform
+            public/data
+          sparse-checkout-cone-mode: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            scripts/requirements/requirements-pipeline.txt
+            scripts/requirements/requirements-dbt.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements/requirements-pipeline.txt -r scripts/requirements/requirements-dbt.txt
+
+      # CI cannot reach Blob storage, so the models run over a small synthetic
+      # silver dataset with the production schema. The weekly ingest job runs
+      # the same project over the real data.
+      - name: dbt build over the fixture, then check the gold numbers
+        run: python -m pytest -q -rs tests/python/test_dbt_gold.py
 
   data:
     name: Data files

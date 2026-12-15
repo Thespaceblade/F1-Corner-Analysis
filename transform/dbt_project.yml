@@ -1,0 +1,37 @@
+# Silver -> gold transforms for the F1 dataset, run on DuckDB.
+# Run from the repo root:  dbt build --project-dir transform --profiles-dir transform
+name: f1_lakehouse
+version: "1.0.0"
+config-version: 2
+profile: f1_lakehouse
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Same constants as scripts/analytics/tyre_deg.py, so both agree.
+  fuel_effect_s_per_lap: 0.055
+  min_stint_laps: 6
+  max_tyre_age: 40
+  # Calendars live in the repo; the round number and date come from them.
+  calendar_glob: "public/data/calendar*.json"
+
+models:
+  f1_lakehouse:
+    staging:
+      # Cleaning rules over silver. Views: cheap, always current, never uploaded.
+      +materialized: view
+    marts:
+      # Gold: analysis-ready tables, written as Parquet to data/gold and uploaded to Blob.
+      +materialized: external
+      +format: parquet
+
+tests:
+  f1_lakehouse:
+    +severity: error

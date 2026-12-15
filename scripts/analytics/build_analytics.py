@@ -3,7 +3,7 @@
 Usage (from the repo root):
     python -m scripts.analytics.build_analytics            # all seasons
     python -m scripts.analytics.build_analytics --years 2026
-    F1_DATA_BACKEND=parquet F1_PARQUET_ROOT=data/parquet python -m scripts.analytics.build_analytics
+    F1_DATA_BACKEND=parquet F1_PARQUET_ROOT=data/silver python -m scripts.analytics.build_analytics
 
 Outputs:
     corners-{year}.json   braking zone comparisons per qualifying session + driver profiles
