@@ -13,8 +13,10 @@ Usage:
     python -m scripts.tracks.build_track_geometry --year 2026 --match madrid \
         --track-id madrid --name "Spanish Grand Prix (Madring)" --svg madrid.svg
 
+    python -m scripts.tracks.build_track_geometry --all   # every track in track_sources.json
+
 Writes public/Tracks/<svg>, updates public/data/tracks.json and saves the raw
-inputs to reports/track-geometry/<track-id>.json for review.
+inputs to reports/track-geometry/<track-id>.raw.json for review.
 """
 
 from __future__ import annotations
@@ -173,26 +175,61 @@ def corner_type(min_speed: float) -> str:
     return "fast"
 
 
+SOURCES = Path(__file__).with_name("track_sources.json")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--year", type=int, required=True)
-    ap.add_argument("--match", required=True, help="text in the OpenF1 location/circuit/country name, e.g. madrid")
-    ap.add_argument("--track-id", required=True, help="key in tracks.json")
-    ap.add_argument("--name", required=True, help="display name in tracks.json")
-    ap.add_argument("--svg", required=True, help="file name in public/Tracks")
+    ap.add_argument("--year", type=int, help="season of the reference session (default: track_sources.json)")
+    ap.add_argument("--match", help="text in the OpenF1 location/circuit/country name, e.g. madrid")
+    ap.add_argument("--track-id", help="key in tracks.json")
+    ap.add_argument("--all", action="store_true", help="rebuild every track listed in track_sources.json")
+    ap.add_argument("--name", help="display name in tracks.json (default: the current one)")
+    ap.add_argument("--svg", help="file name in public/Tracks (default: the current one)")
     ap.add_argument("--session", default="Qualifying")
     ap.add_argument("--rotation", type=float, default=None, help="override map rotation in degrees")
     ap.add_argument("--from-report", action="store_true", help="reuse the saved raw inputs instead of fetching")
     args = ap.parse_args()
 
-    raw_path = ROOT / "reports" / "track-geometry" / f"{args.track_id}.raw.json"
+    if not args.all and not args.track_id:
+        ap.error("give --track-id or --all")
+    sources = {k: v for k, v in json.loads(SOURCES.read_text()).items() if not k.startswith("_")}
+    track_ids = list(sources) if args.all else [args.track_id]
+    failed = []
+    for track_id in track_ids:
+        try:
+            build_one(args, track_id, sources.get(track_id, {}))
+        except (RuntimeError, SystemExit, KeyError, ValueError) as exc:
+            if not args.all:
+                raise
+            print(f"!! {track_id}: {exc}")
+            failed.append(track_id)
+    if failed:
+        print(f"Failed: {', '.join(failed)}")
+    return 1 if failed else 0
+
+
+def build_one(args: argparse.Namespace, track_id: str, source: dict) -> None:
+    current = json.loads((ROOT / "public" / "data" / "tracks.json").read_text())["tracks"].get(track_id, {})
+    one = argparse.Namespace(**vars(args))
+    one.track_id = track_id
+    one.year = args.year if (args.year and not args.all) else source.get("year")
+    one.match = args.match if (args.match and not args.all) else source.get("match")
+    one.name = args.name if (args.name and not args.all) else current.get("name") or track_id
+    one.svg = args.svg if (args.svg and not args.all) else current.get("svgFile") or f"{track_id}.svg"
+    if one.rotation is None or args.all:
+        one.rotation = source.get("rotation")
+    print(f"\n=== {track_id} ({one.year}, '{one.match}') ===")
+    raw_path = ROOT / "reports" / "track-geometry" / f"{track_id}.raw.json"
     if args.from_report:
         raw = json.loads(raw_path.read_text())
     else:
-        raw = fetch_raw(args)
+        if not one.year or not one.match:
+            raise SystemExit(f"{track_id}: no year/match given and none in {SOURCES.name}")
+        raw = fetch_raw(one)
         raw_path.parent.mkdir(parents=True, exist_ok=True)
         raw_path.write_text(json.dumps(raw))
-    return build(args, raw)
+    build(one, raw)
 
 
 def fetch_raw(args: argparse.Namespace) -> dict:

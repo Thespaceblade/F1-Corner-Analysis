@@ -16,52 +16,38 @@ from analytics import tyre_deg as td  # noqa: E402
 from analytics.data_access import JsonSessionStore, SessionKey  # noqa: E402
 
 
-def _segments(start, speeds, step=10.0):
-    """Contiguous corner segments, the way the pipeline's detector emits them."""
-    rows = []
-    for i in range(len(speeds) - 1):
-        rows.append({"entryDistance": start + i * step, "exitDistance": start + (i + 1) * step,
-                     "entrySpeed": speeds[i], "minSpeed": speeds[i + 1], "exitSpeed": speeds[i + 1],
-                     "cornerTime": 0.2})
-    return rows
+def _corner(number, entry_d, apex_d, entry_v, min_v, exit_v=None):
+    """One official-corner record, the way the pipeline emits them."""
+    return {"cornerNumber": number, "entryDistance": entry_d, "apexDistance": apex_d,
+            "exitDistance": apex_d + 100, "entrySpeed": entry_v, "minSpeed": min_v, "apexSpeed": min_v,
+            "exitSpeed": exit_v if exit_v is not None else min_v + 60, "cornerTime": 2.0}
 
 
-def test_merge_segments_rebuilds_braking_zones():
-    lap = pd.DataFrame(_segments(500, [300, 250, 200, 120]) + _segments(2000, [280, 230, 180]))
-    zones = bz.merge_segments(lap)
-    assert len(zones) == 2
+def test_lap_corners_keys_zones_by_corner_number():
+    lap = pd.DataFrame([_corner(1, 300, 470, 300, 110), _corner(2, 470, 480, 112, 108)])
+    zones = bz.lap_corners(lap)
+    assert zones["zone"].tolist() == [1, 2]
     first = zones.iloc[0]
-    assert first["start"] == 500 and first["end"] == 530
-    assert first["entrySpeed"] == 300 and first["minSpeed"] == 120
-    assert first["brakingDistance"] == 30
+    assert first["brakingDistance"] == 170
+    assert first["speedDrop"] == 190
 
 
-def test_merge_segments_drops_small_lifts():
-    lap = pd.DataFrame(_segments(100, [300, 295]))
-    assert bz.merge_segments(lap).empty
-
-
-def test_match_zones_aligns_drivers_with_offset_distances():
-    a = bz.merge_segments(pd.DataFrame(_segments(500, [300, 200, 100]) + _segments(3000, [280, 150])))
-    b = bz.merge_segments(pd.DataFrame(_segments(540, [300, 210, 110]) + _segments(3030, [280, 160])))
-    matched = bz.match_zones({"AAA": a, "BBB": b})
-    assert sorted(matched["zone"].unique()) == [1, 2]
-    assert matched.groupby("zone")["driver"].nunique().tolist() == [2, 2]
-
-
-def test_session_zones_teammate_delta():
+def test_session_zones_teammate_delta_and_drops_flat_corners():
     laps = pd.DataFrame([
         {"driver": d, "team": t, "lapNumber": 1, "lapTimeSeconds": lt, "isValid": True}
         for d, t, lt in [("AAA", "X", 80.0), ("BBB", "X", 80.5), ("CCC", "Y", 81.0)]
     ])
     corners = pd.concat([
-        pd.DataFrame(_segments(500, [300, 200, v])).assign(driver=d, lapNumber=1)
+        pd.DataFrame([_corner(1, 400, 500, 300, v), _corner(2, 1000, 1050, 290, 286)]).assign(driver=d, lapNumber=1)
         for d, v in [("AAA", 110), ("BBB", 100), ("CCC", 105)]
     ])
-    z = bz.session_zones(laps, corners).set_index("driver")
+    z = bz.session_zones(laps, corners)
+    assert z["zone"].unique().tolist() == [1]  # turn 2 is flat out: no braking to compare
+    z = z.set_index("driver")
     assert z.loc["AAA", "minSpeedVsMate"] == pytest.approx(10)
     assert z.loc["BBB", "minSpeedVsMate"] == pytest.approx(-10)
     assert np.isnan(z.loc["CCC", "minSpeedVsMate"])
+    assert z.loc["AAA", "fieldMinSpeed"] == 105
 
 
 def _stint_laps(slope, n=15, total=50, driver="AAA", compound="MEDIUM", start_lap=10):

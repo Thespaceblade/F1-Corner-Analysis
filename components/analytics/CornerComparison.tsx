@@ -65,7 +65,7 @@ export default function CornerComparison({ years }: { years: number[] }) {
       const brkA = za?.[2] ?? null
       const brkB = zb?.[2] ?? null
       return {
-        label: `Z${z.zone}`,
+        label: `T${z.zone}`,
         zone: z.zone,
         distance: z.distance,
         speedClass: z.speedClass,
@@ -218,9 +218,9 @@ export default function CornerComparison({ years }: { years: number[] }) {
             </ResponsiveContainer>
           </div>
           <Note>
-            How this is measured: the telemetry pipeline splits each braking zone into short segments, so
-            segments are merged back into whole braking zones on each driver&apos;s fastest valid qualifying
-            lap, then matched across drivers by where they sit on the lap. Drivers with fewer than 10
+            How this is measured: each driver&apos;s fastest valid qualifying lap, corner by corner using the
+            circuit&apos;s official turn numbers. Only corners where the field brakes are compared; braking
+            distance runs from the braking point to the slowest point of the corner. Drivers with fewer than 10
             measured corners in a class are left out. Speeds come from car telemetry sampled a few times a
             second, so single-corner gaps under about 2 km/h are within noise; season averages are steadier.
           </Note>
@@ -275,7 +275,7 @@ function DeltaChart({ title, hint, rows, dataKey, positiveIsGood, unit, pair }: 
                 const isSpeed = dataKey === 'speedDelta'
                 return (
                   <TooltipBox
-                    title={`Zone ${r.zone} · ${Math.round(r.distance)} m · ${r.speedClass}`}
+                    title={`Turn ${r.zone} · ${Math.round(r.distance)} m · ${r.speedClass}`}
                     rows={[
                       { label: pair[0], value: `${fmt(isSpeed ? r.minA : r.brkA, isSpeed ? 1 : 0)} ${unit}`, color: SERIES_A },
                       { label: pair[1], value: `${fmt(isSpeed ? r.minB : r.brkB, isSpeed ? 1 : 0)} ${unit}`, color: SERIES_B },

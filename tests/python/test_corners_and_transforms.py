@@ -3,13 +3,21 @@ session.json payloads. Synthetic telemetry only."""
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from fastf1_pipeline import calculate_corner_metrics, detect_corners, match_corners_to_track, resample_to_common_distance
+from fastf1_pipeline import (
+    assign_track_corners,
+    calculate_corner_metrics,
+    detect_corners,
+    match_corners_to_track,
+    resample_to_common_distance,
+)
 from fastf1_pipeline import transforms
 
 
@@ -42,12 +50,6 @@ def test_resample_handles_empty_input():
     assert resample_to_common_distance(empty).empty
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known bug: detect_corners stops the braking search as soon as the drop passes "
-    "min_drop_kmh and calls that point the apex, so one long braking zone is split into "
-    "several corners. Remove this mark once the apex search runs to the real speed minimum.",
-)
 def test_detect_corners_finds_both_dips():
     lap = lap_with_two_corners()
     corners = detect_corners(lap["Speed"], lap["Distance"])
@@ -57,6 +59,116 @@ def test_detect_corners_finds_both_dips():
     assert apexes[1] == pytest.approx(2200.0, abs=10)
     for c in corners:
         assert c["start_idx"] < c["apex_idx"] < c["end_idx"]
+
+
+def _lap(dips, length=3000.0, top=300.0):
+    distance = np.arange(0.0, length, 2.0)
+    speed = np.full_like(distance, top)
+    for apex, low, width in dips:
+        speed = np.minimum(speed, top - (top - low) * np.exp(-(((distance - apex) / width) ** 2)))
+    return pd.DataFrame({"Distance": distance, "Speed": speed, "Time_s": np.cumsum(2.0 / (speed / 3.6))})
+
+
+def test_detect_corners_keeps_a_chicane_as_one_braking_zone():
+    # Two dips 30 m apart with only ~5 km/h of recovery between them.
+    lap = _lap([(1000.0, 100.0, 150.0), (1030.0, 99.0, 15.0)])
+    corners = detect_corners(lap["Speed"], lap["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    assert len(corners) == 1
+    assert lap["Speed"].iloc[corners[0]["apex_idx"]] == pytest.approx(lap["Speed"].min())
+
+
+def test_detect_corners_ignores_a_small_lift():
+    lap = _lap([(800.0, 294.0, 60.0), (2000.0, 120.0, 120.0)])
+    corners = detect_corners(lap["Speed"], lap["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    assert [round(lap["Distance"].iloc[c["apex_idx"]]) for c in corners] == [2000]
+
+
+def test_detect_corners_entry_is_the_braking_point():
+    lap = lap_with_two_corners()
+    first = detect_corners(lap["Speed"], lap["Distance"])[0]
+    assert lap["Speed"].iloc[first["start_idx"]] == pytest.approx(300.0, abs=0.5)
+    # Exit is where half the lost speed is back: (300 + 90) / 2.
+    assert lap["Speed"].iloc[first["end_idx"]] == pytest.approx(195.0, abs=3)
+
+
+TRACK = [
+    {"number": 1, "type": "slow", "expectedDistanceRange": {"min": 960.0, "max": 1040.0}},
+    {"number": 2, "type": "fast", "expectedDistanceRange": {"min": 1500.0, "max": 1560.0}},
+    {"number": 3, "type": "medium", "expectedDistanceRange": {"min": 2160.0, "max": 2240.0}},
+]
+
+
+def test_assign_track_corners_gives_one_record_per_official_corner():
+    lap = _lap([(1000.0, 90.0, 120.0), (2200.0, 150.0, 100.0), (2600.0, 280.0, 30.0)])
+    zones = detect_corners(lap["Speed"], lap["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    assert len(zones) == 3  # includes a braking zone at 2600 m that is not an official corner
+    out = assign_track_corners(lap, zones, TRACK, lap_number=4)
+    assert [c["cornerNumber"] for c in out] == [1, 2, 3]
+    assert [c["cornerType"] for c in out] == ["slow", "fast", "medium"]
+    t1, t2, t3 = out
+    assert t1["apexSpeed"] == pytest.approx(90.0, abs=1) and t1["apexDistance"] == pytest.approx(1000, abs=4)
+    assert t1["entrySpeed"] == pytest.approx(300.0, abs=1)  # braking point, not the window edge
+    # Turn 2 is flat out: measured across its window.
+    assert t2["exitDistance"] == 1560.0 and t2["apexSpeed"] == pytest.approx(300.0)
+    assert t3["apexSpeed"] == pytest.approx(150.0, abs=1)
+    assert all(c["lapNumber"] == 4 for c in out)
+
+
+def test_assign_track_corners_splits_a_shared_zone_between_corners():
+    lap = _lap([(1000.0, 100.0, 150.0), (1030.0, 99.0, 15.0)])
+    zones = detect_corners(lap["Speed"], lap["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    track = [
+        {"number": 1, "expectedDistanceRange": {"min": 950.0, "max": 1012.0}},
+        {"number": 2, "expectedDistanceRange": {"min": 1008.0, "max": 1070.0}},
+    ]
+    t1, t2 = assign_track_corners(lap, zones, track, lap_number=1)
+    assert t1["apexDistance"] < t2["apexDistance"]
+    assert t1["exitDistance"] == t2["entryDistance"]  # fastest point between the two apexes
+    assert t1["entrySpeed"] == pytest.approx(300.0, abs=1)
+
+
+def test_assign_track_corners_without_track_data():
+    lap = lap_with_two_corners()
+    assert assign_track_corners(lap, [], [], 1) == []
+
+
+RAW = Path(__file__).resolve().parents[2] / "reports" / "track-geometry"
+
+
+@pytest.mark.parametrize(("track", "corners", "checks"), [
+    # Madring turn 1 is taken at about 110 km/h (the old detector said ~205).
+    ("madrid", 22, {1: (100, 125), 17: (95, 120), 20: (70, 95)}),
+    ("sepang", 15, {1: (60, 85), 15: (65, 90)}),
+])
+def test_real_pole_lap_matches_official_corners(track, corners, checks):
+    from fastf1_pipeline.openf1 import TelemetryFrame
+    from fastf1_pipeline.transforms import scale_track_corners
+
+    raw = json.loads((RAW / f"{track}.raw.json").read_text())
+    car = pd.DataFrame(raw["car"])
+    car["Date"] = pd.to_datetime(car["date"], utc=True, format="ISO8601")
+    start = pd.Timestamp(raw["lap"]["date_start"])
+    car = car[(car["Date"] >= start) & (car["Date"] <= start + pd.Timedelta(seconds=raw["lap"]["lap_duration"]))]
+    tel = TelemetryFrame({"Time": car["Date"] - start, "Speed": car["speed"].astype(float)}).reset_index(drop=True)
+    tel = tel.add_distance()
+    grid = resample_to_common_distance(tel, step=2.0)
+    info = json.loads((RAW.parents[1] / "public" / "data" / "tracks.json").read_text())["tracks"][track]
+    official = scale_track_corners(info["corners"], info.get("lengthMeters"), float(tel["Distance"].max()))
+    zones = detect_corners(grid["Speed"], grid["Distance"], min_drop_kmh=10.0, min_recovery_kmh=8.0)
+    out = assign_track_corners(grid, zones, official, lap_number=1)
+    assert [c["cornerNumber"] for c in out] == list(range(1, corners + 1))
+    by_number = {c["cornerNumber"]: c for c in out}
+    for number, (lo, hi) in checks.items():
+        assert lo <= by_number[number]["apexSpeed"] <= hi, (number, by_number[number]["apexSpeed"])
+    apexes = [c["apexDistance"] for c in out]
+    assert apexes == sorted(apexes) and len(set(apexes)) == len(apexes)
+
+
+def test_openf1_distance_starts_at_the_timing_line():
+    from fastf1_pipeline.openf1 import TelemetryFrame
+
+    tel = TelemetryFrame({"Time": pd.to_timedelta([0.5, 1.5, 2.5], unit="s"), "Speed": [360.0, 360.0, 360.0]})
+    assert tel.add_distance()["Distance"].tolist() == pytest.approx([50.0, 150.0, 250.0])
 
 
 def test_detect_corners_ignores_a_straight():

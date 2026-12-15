@@ -1,6 +1,5 @@
 -- Per session, driver and corner: how fast and how consistent.
--- Medians, because the corner detector still splits some braking zones into
--- several passes (see the xfail test in tests/python).
+-- Medians over all of a driver's passes through each official corner.
 with passes as (
     select * from {{ ref('stg_corners') }}
 ),

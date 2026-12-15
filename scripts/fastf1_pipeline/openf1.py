@@ -143,7 +143,11 @@ class TelemetryFrame(pd.DataFrame):
             return out
         t = out["Time"].dt.total_seconds().to_numpy()
         v = out["Speed"].to_numpy(dtype=float) / 3.6
-        dt = np.diff(t, prepend=t[0])
+        # Time is measured from the lap start, and the first sample can come a
+        # second after it (car_data is ~4 Hz with gaps). Count that stretch at
+        # the first sample's speed, so distance 0 is the timing line and not the
+        # first sample, as in the reference lap behind tracks.json.
+        dt = np.diff(t, prepend=min(0.0, t[0]))
         out["Distance"] = np.cumsum(v * dt)
         return out
 
