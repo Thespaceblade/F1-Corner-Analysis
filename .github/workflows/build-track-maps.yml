@@ -26,8 +26,8 @@ jobs:
       - name: Probe sources (temporary)
         if: github.event_name == 'push'
         run: |
-          curl -s "https://api.openf1.org/v1/sessions?year=2026&session_name=Qualifying" | python -c "import json,sys;[print(s['session_key'],s['circuit_key'],s['location'],s['circuit_short_name'],s['country_name']) for s in json.load(sys.stdin)]"
-          for u in circuits circuits/153/2026 circuits/153/2025 circuits/63/2024 circuits/63/2026; do echo "$u $(curl -s -o /tmp/o -w '%{http_code}' https://api.multiviewer.app/api/v1/$u) $(head -c 300 /tmp/o)"; done
+          curl -s https://api.multiviewer.app/api/v1/circuits | python -c "import json,sys;[print(k,v['name'],v['years']) for k,v in json.load(sys.stdin).items()]"
+          for u in circuits/12/2026 circuits/12/2017 circuits/12/2016; do echo "$u $(curl -s -o /tmp/o -w '%{http_code}' https://api.multiviewer.app/api/v1/$u) $(head -c 200 /tmp/o)"; done
       - name: Build from inputs
         if: github.event_name == 'workflow_dispatch'
         run: >
