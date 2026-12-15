@@ -44,7 +44,8 @@ assign() { # role, principal id, scope
 }
 
 # You need data access yourself for the upload below.
-ME=$(az ad signed-in-user show --query id -o tsv)
+# az ad does not take --subscription, so skip the wrapper here.
+ME=$(command az ad signed-in-user show --query id -o tsv)
 if [ -z "$(az role assignment list --assignee "$ME" --role 'Storage Blob Data Contributor' --scope "$STORAGE_ID" --query '[0].id' -o tsv)" ]; then
   az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
     --role 'Storage Blob Data Contributor' --scope "$STORAGE_ID" -o none
