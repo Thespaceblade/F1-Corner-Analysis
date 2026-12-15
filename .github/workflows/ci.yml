@@ -42,12 +42,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           # The pipeline tests need no session data or web code, only the
-          # track definitions (public/data/tracks.json and the map SVGs).
+          # track definitions (public/data/tracks.json and the map SVGs) and
+          # the real pole laps in reports/track-geometry.
           sparse-checkout: |
             scripts
             tests
             public/data
             public/Tracks
+            reports/track-geometry
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v7
