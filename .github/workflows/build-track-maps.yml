@@ -1,22 +1,25 @@
 name: Build track maps
 
-# Rebuilds a circuit's SVG map and tracks.json corners from OpenF1 positions and
+# Rebuilds circuit SVG maps and tracks.json corners from OpenF1 positions and
 # official MultiViewer corner data. Run it by hand when a new circuit joins the
-# calendar; the outputs come back as an artifact to review and commit. When the
-# circuit has no official corner feed yet, add its corners to
-# scripts/tracks/corner_specs.json from the official map and rebuild locally with
-# --from-report using the raw inputs from the artifact.
+# calendar (or with track_id "all" to rebuild every track in
+# scripts/tracks/track_sources.json). The outputs come back as an artifact to
+# review; with "commit" set they are also committed to the branch the run was
+# started on (never main). When a circuit has no official corner feed yet, add
+# its corners to scripts/tracks/corner_specs.json from the official map and
+# rebuild locally with --from-report using the raw inputs from the artifact.
 on:
   workflow_dispatch:
     inputs:
-      year: { description: "Season", required: true, default: "2026" }
-      match: { description: "OpenF1 location/circuit/country text, comma separated", required: true }
-      track_id: { description: "tracks.json key", required: true }
-      name: { description: "Display name", required: true }
-      svg: { description: "SVG file name in public/Tracks", required: true }
+      track_id: { description: "tracks.json key, or 'all'", required: true }
+      year: { description: "Season (blank: track_sources.json)", required: false, default: "" }
+      match: { description: "OpenF1 location/circuit/country text, comma separated (blank: track_sources.json)", required: false, default: "" }
+      name: { description: "Display name (blank: keep current)", required: false, default: "" }
+      svg: { description: "SVG file name in public/Tracks (blank: keep current)", required: false, default: "" }
+      commit: { description: "Commit the outputs to this branch", type: boolean, default: false }
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -28,15 +31,24 @@ jobs:
       - run: pip install numpy
       - name: Build
         env:
+          TRACK_ID: ${{ inputs.track_id }}
           YEAR: ${{ inputs.year }}
           MATCH: ${{ inputs.match }}
-          TRACK_ID: ${{ inputs.track_id }}
           NAME: ${{ inputs.name }}
           SVG: ${{ inputs.svg }}
-        run: >
-          python -m scripts.tracks.build_track_geometry --year "$YEAR" --match "$MATCH"
-          --track-id "$TRACK_ID" --name "$NAME" --svg "$SVG"
+        run: |
+          if [ "$TRACK_ID" = "all" ]; then
+            python -m scripts.tracks.build_track_geometry --all
+          else
+            args=(--track-id "$TRACK_ID")
+            [ -n "$YEAR" ] && args+=(--year "$YEAR")
+            [ -n "$MATCH" ] && args+=(--match "$MATCH")
+            [ -n "$NAME" ] && args+=(--name "$NAME")
+            [ -n "$SVG" ] && args+=(--svg "$SVG")
+            python -m scripts.tracks.build_track_geometry "${args[@]}"
+          fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: track-maps
           path: |
@@ -44,3 +56,14 @@ jobs:
             public/data/tracks.json
             reports/track-geometry/
             scripts/tracks/corner_specs.json
+      - name: Commit to branch
+        if: inputs.commit && github.ref_name != 'main'
+        env:
+          TRACK_ID: ${{ inputs.track_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/Tracks public/data/tracks.json reports/track-geometry
+          git diff --cached --quiet && { echo "No changes"; exit 0; }
+          git commit -m "Rebuild track maps from official corner data ($TRACK_ID)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
