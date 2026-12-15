@@ -217,6 +217,8 @@ def build_one(args: argparse.Namespace, track_id: str, source: dict) -> None:
     one.match = args.match if (args.match and not args.all) else source.get("match")
     one.name = args.name if (args.name and not args.all) else current.get("name") or track_id
     one.svg = args.svg if (args.svg and not args.all) else current.get("svgFile") or f"{track_id}.svg"
+    if one.rotation is None or args.all:
+        one.rotation = source.get("rotation")
     print(f"\n=== {track_id} ({one.year}, '{one.match}') ===")
     raw_path = ROOT / "reports" / "track-geometry" / f"{track_id}.raw.json"
     if args.from_report:
