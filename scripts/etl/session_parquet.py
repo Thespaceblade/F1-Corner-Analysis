@@ -26,8 +26,8 @@ same object as the original. Unknown keys raise instead of being dropped, so a
 new field in the pipeline output cannot vanish silently.
 
 Usage:
-    python scripts/etl/session_parquet.py build  [--sessions public/data/sessions] [--out data/parquet]
-    python scripts/etl/session_parquet.py export [--parquet data/parquet] [--out public/data/sessions]
+    python scripts/etl/session_parquet.py build  [--sessions public/data/sessions] [--out data/silver]
+    python scripts/etl/session_parquet.py export [--parquet data/silver] [--out public/data/sessions]
     python scripts/etl/session_parquet.py check  [--sessions ...] [--parquet ...]
 """
 
@@ -47,7 +47,7 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SESSIONS = ROOT / "public" / "data" / "sessions"
-DEFAULT_PARQUET = ROOT / "data" / "parquet"
+DEFAULT_PARQUET = ROOT / "data" / "silver"
 SCHEMA_VERSION = 1
 
 TABLES = ("sessions", "drivers", "laps", "corners", "qualifying_results", "race_results")

@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: stg_sessions
+    description: Silver sessions with snake_case names and a session_id key.
+    columns:
+      - name: session_id
+        tests: [unique, not_null]
+  - name: stg_calendar
+    description: Rounds from the season calendar files in public/data.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [year, round_id]
+      - unique_combination:
+          arguments:
+            columns: [year, round_number]
+  - name: stg_drivers
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code]
+    columns:
+      - name: session_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_sessions')
+                field: session_id
+  - name: stg_laps
+    description: Laps with compound cleaned and green, pit and red flag markers.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code, lap_number]
+    columns:
+      - name: session_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_sessions')
+                field: session_id
+      - name: compound
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"]
+      - name: lap_number
+        tests:
+          - between:
+              arguments: {min_value: 1, max_value: 100}
+      - name: lap_time_s
+        tests:
+          # Fastest laps ever are a little over 60 s; red flag laps can run long.
+          - between:
+              arguments: {min_value: 55, max_value: 3600}
+  - name: stg_corners
+    description: Corner passes with impossible readings removed.
+    columns:
+      - name: apex_speed_kph
+        tests:
+          - between:
+              arguments: {min_value: 20, max_value: 380}
+      - name: corner_number
+        tests: [not_null]
+  - name: stg_qualifying_results
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code]
+  - name: stg_race_results
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code]
+    columns:
+      - name: points
+        tests:
+          - between:
+              arguments: {min_value: 0, max_value: 26}
+      - name: classified_position
+        tests:
+          - not_null

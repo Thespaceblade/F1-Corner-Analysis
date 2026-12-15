@@ -1,0 +1,42 @@
+version: 2
+
+sources:
+  - name: silver
+    description: >
+      Typed, schema-checked Parquet written by scripts/etl/session_parquet.py.
+      One file per table per session, Hive partitioned by year, round and session.
+      Locally under data/silver (npm run data:pull), in Blob under f1-data/silver.
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var("F1_SILVER_DIR", "data/silver") }}/{name}/*/*/*/data.parquet',
+        hive_partitioning = true, union_by_name = true)
+    tables:
+      - name: sessions
+        description: One row per session with meta fields and the event struct.
+        columns:
+          - name: session
+            tests:
+              - accepted_values:
+                  arguments:
+                    values: ["FP1", "FP2", "FP3", "SQ", "SS", "Q", "S", "R"]
+      - name: drivers
+        description: One row per driver entered in the session.
+        columns:
+          - name: code
+            tests: [not_null]
+      - name: laps
+        description: One row per lap per driver.
+        columns:
+          - name: driver
+            tests: [not_null]
+          - name: lapNumber
+            tests: [not_null]
+      - name: corners
+        description: One row per corner pass, from telemetry. About 90% of the bytes.
+        columns:
+          - name: driver
+            tests: [not_null]
+      - name: qualifying_results
+        description: Official qualifying classification (Q and SQ), from Jolpica.
+      - name: race_results
+        description: Official race classification (R and S), from Jolpica.

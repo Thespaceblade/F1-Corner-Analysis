@@ -221,6 +221,6 @@ def get_store(backend: str | None = None) -> SessionStore:
     if backend == "json":
         return JsonSessionStore(Path(os.environ.get("F1_SESSIONS_DIR", DEFAULT_SESSIONS_DIR)))
     if backend == "parquet":
-        root = os.environ.get("F1_PARQUET_ROOT") or str(REPO_ROOT / "data" / "parquet")
+        root = os.environ.get("F1_PARQUET_ROOT") or str(REPO_ROOT / "data" / "silver")
         return ParquetSessionStore(root)
     raise ValueError(f"Unknown F1_DATA_BACKEND {backend!r} (expected json or parquet)")

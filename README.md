@@ -95,8 +95,8 @@ DATABASE_URL=your_neon_database_url
 # SUPABASE_DB_URL=your_supabase_connection_string
 ```
 
-Session data is stored as Parquet in Azure Blob storage and queried with DuckDB. For local development run `npm run data:pull` and set `DATA_SOURCE=parquet` in `.env.local`, or `npm run data:export` to get the `public/data/sessions/` JSON files. See [scripts/etl/README.md](scripts/etl/README.md).
-The production site on Azure reads the same Parquet dataset from Blob storage. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
+Session data is stored as Parquet in Azure Blob storage (bronze, silver and gold layers, see [Architecture](#architecture)) and queried with DuckDB. For local development run `npm run data:pull` and set `DATA_SOURCE=parquet` in `.env.local`, or `npm run data:export` to get the `public/data/sessions/` JSON files. `npm run data:gold` builds the gold tables with dbt. See [scripts/etl/README.md](scripts/etl/README.md).
+The production site on Azure reads the silver dataset from Blob storage. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
 
 **For Chatbot Feature** (optional):
 ```env
@@ -295,6 +295,50 @@ F1-Corner-Analysis/
 ├── LICENSE               # License file
 └── [config files]        # package.json, tsconfig.json, etc.
 ```
+
+## Architecture
+
+The data side is a small lakehouse in one Azure Blob container (`f1-data`), laid
+out in the bronze, silver and gold layers of the medallion pattern. Everything
+runs on GitHub Actions and DuckDB, so there is no cluster or warehouse to pay for.
+
+```
+ OpenF1 / Jolpica APIs
+        │  weekly GitHub Action (Mon + Tue 06:00 UTC)
+        v
+ BRONZE   f1-data/bronze/{openf1,jolpica}/ingest_date=YYYY-MM-DD/*.json.gz
+          raw API responses, gzipped, append only (Cool tier)
+        │  backfill_seasons.py: laps, stints, corner detection from telemetry
+        │  session_parquet.py: typed schema, unknown fields rejected
+        v
+ SILVER   f1-data/silver/{table}/year=/round=/session=/data.parquet
+          sessions, drivers, laps, corners, qualifying_results, race_results
+        │  dbt on DuckDB (transform/): staging views clean, marts aggregate,
+        │  45 data tests gate the upload
+        v
+ GOLD     f1-data/gold/{model}.parquet
+          dim_sessions, fct_laps, fct_driver_sessions, fct_corner_performance,
+          fct_tyre_stints, fct_driver_standings, fct_teammate_qualifying
+        │
+        v
+ Next.js site (reads silver through DuckDB) and ad hoc SQL over any layer
+```
+
+| Layer | What it holds | Written by | Why it exists |
+|---|---|---|---|
+| Bronze | Every API response exactly as received | `scripts/etl/bronze.py` | Silver can be rebuilt without calling the APIs again (for example after fixing corner detection): `bronze.py restore`, then `backfill_seasons.py --force` |
+| Silver | One typed Parquet table per entity per session, lossless against the old JSON | `scripts/etl/session_parquet.py` | The source of truth the site and analysis read |
+| Gold | Analysis-ready tables: standings, tyre degradation, corner rankings, teammate gaps | dbt models in `transform/` | Questions answered once in tested SQL instead of in every notebook |
+
+The weekly job ([ingest-race-weekend.yml](.github/workflows/ingest-race-weekend.yml))
+fetches new sessions, archives bronze, rebuilds silver and gold, and only
+uploads silver and gold when the verifier and the dbt tests pass. CI runs the
+dbt project on every PR against a small synthetic silver dataset
+([tests/dbt](tests/dbt/make_silver_fixture.py)). Kafka, Spark and a hosted
+warehouse such as Snowflake do the same jobs at a much larger scale. For a
+dataset of this size (76 MB of silver, tens of MB of raw responses per race
+weekend), DuckDB and a scheduled Action cover it for cents a month. Details: [transform/README.md](transform/README.md) for the dbt
+project, [scripts/etl/README.md](scripts/etl/README.md) for storage and commands.
 
 ## Data Pipeline
 

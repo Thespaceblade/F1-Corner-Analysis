@@ -1,0 +1,105 @@
+version: 2
+
+models:
+  - name: dim_sessions
+    description: Every session in the dataset with its round number, type and lap counts.
+    columns:
+      - name: session_id
+        description: "{year}-{round_id}-{session_code}, e.g. 2026-abu-dhabi-Q"
+        tests: [unique, not_null]
+      - name: round_number
+        description: From the season calendar. Null means the calendar is missing this round.
+        tests: [not_null]
+      - name: session_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["race", "sprint", "qualifying", "sprint_qualifying", "practice"]
+
+  - name: fct_laps
+    description: Valid laps, with gaps to the session best and the driver's own best.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code, lap_number]
+    columns:
+      - name: gap_to_session_best_s
+        tests:
+          - not_null
+          - between:
+              arguments: {min_value: 0, max_value: 3600}
+      - name: session_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_sessions')
+                field: session_id
+
+  - name: fct_driver_sessions
+    description: One row per driver per session. Best and median pace next to the official result.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code]
+    columns:
+      - name: gap_to_fastest_s
+        tests:
+          - between:
+              arguments: {min_value: 0, max_value: 3600}
+
+  - name: fct_corner_performance
+    description: >
+      Per session, driver and corner: median apex, entry and exit speed, corner
+      time and braking distance, plus each driver's rank at that corner.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code, corner_number]
+    columns:
+      - name: apex_delta_to_best_kph
+        tests:
+          - between:
+              arguments: {min_value: -400, max_value: 0}
+
+  - name: fct_tyre_stints
+    description: >
+      Race and sprint stints with a fuel-corrected degradation rate (seconds per
+      lap of tyre age). deg_s_per_lap is null for stints with fewer clean laps
+      than var('min_stint_laps').
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code, stint]
+    columns:
+      - name: compound
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["SOFT", "MEDIUM", "HARD"]
+      - name: deg_s_per_lap
+        tests:
+          # Anything outside a second per lap either way is a fitting artefact.
+          - between:
+              arguments: {min_value: -1, max_value: 1}
+              config:
+                severity: warn
+
+  - name: fct_driver_standings
+    description: Championship standings after every round, from official race and sprint points.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [year, round_number, driver_code]
+    columns:
+      - name: points
+        tests:
+          - not_null
+          - between:
+              arguments: {min_value: 0, max_value: 700}
+
+  - name: fct_teammate_qualifying
+    description: Each driver's qualifying result against their teammate in the same session.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [session_id, driver_code, teammate_code]

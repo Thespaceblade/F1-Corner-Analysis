@@ -1,0 +1,4 @@
+# Gold layer: the dbt project in transform/, run on DuckDB.
+# Install with: pip install -r scripts/requirements/requirements-pipeline.txt -r scripts/requirements/requirements-dbt.txt
+dbt-core>=1.10,<2
+dbt-duckdb>=1.10,<2

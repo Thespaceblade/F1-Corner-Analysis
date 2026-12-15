@@ -4,9 +4,9 @@
  *
  *   {root}/{table}/year=2026/round=abu-dhabi/session=Q/data.parquet
  *
- * The root is either a local folder (PARQUET_DIR, default data/parquet) or an
+ * The root is either a local folder (PARQUET_DIR, default data/silver) or an
  * Azure Blob container path (PARQUET_BLOB_URL, e.g.
- * https://<account>.blob.core.windows.net/f1-data/parquet). Blob files are
+ * https://<account>.blob.core.windows.net/f1-data/silver). Blob files are
  * downloaded once into a local cache and revalidated by ETag, so a warm
  * container answers from disk. Auth uses the Container App's managed identity
  * (DefaultAzureCredential), or a SAS token if the URL carries one.
@@ -47,7 +47,7 @@ function blobBaseUrl(): string | null {
 }
 
 function localRoot(): string {
-  return path.resolve(process.env.PARQUET_DIR || path.join(process.cwd(), 'data', 'parquet'))
+  return path.resolve(process.env.PARQUET_DIR || path.join(process.cwd(), 'data', 'silver'))
 }
 
 function cacheRoot(): string {

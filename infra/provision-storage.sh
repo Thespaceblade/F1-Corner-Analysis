@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# One-time setup of the Parquet data layer: a storage account and container,
-# read access for the Container App, write access for the GitHub workflow,
-# the initial upload, and the Container App settings.
+# One-time setup of the data lake: a storage account and container with
+# bronze/, silver/ and gold/ prefixes, read access for the Container App, write
+# access for the GitHub workflow, the initial silver and gold upload, and the
+# Container App settings. Bronze fills up from the weekly ingest job.
 #
-# Usage, from a clone that still has public/data/sessions (or data/parquet built):
+# Usage, from a clone that still has public/data/sessions (or data/silver built):
+#   pip install -r scripts/requirements/requirements-pipeline.txt -r scripts/requirements/requirements-dbt.txt
 #   SUBSCRIPTION=<id> ./infra/provision-storage.sh
 #
-# Safe to re-run. Cost: Standard LRS, Hot tier, about 80 MB stored, so cents a month.
+# Safe to re-run. Cost: Standard LRS. Silver and gold are about 90 MB on the Hot
+# tier; bronze (raw API responses, mostly telemetry, gzipped) grows by tens of MB a
+# race weekend on the Cool tier. Together that stays well under $1 a month.
 set -euo pipefail
 
 SUBSCRIPTION="${SUBSCRIPTION:?set SUBSCRIPTION to the Azure for Students subscription id}"
@@ -56,17 +60,27 @@ DEPLOY_PRINCIPAL=$(az identity show -g "$RG" -n "$DEPLOY_IDENTITY" --query princ
 assign 'Storage Blob Data Reader' "$APP_PRINCIPAL" "$CONTAINER_SCOPE"
 assign 'Storage Blob Data Contributor' "$DEPLOY_PRINCIPAL" "$CONTAINER_SCOPE"
 
-# Initial upload.
+# Initial upload: silver, then gold built from it.
 if [ -d public/data/sessions ]; then
   python3 scripts/etl/session_parquet.py build
 fi
-AZURE_STORAGE_ACCOUNT="$STORAGE" AZURE_STORAGE_CONTAINER="$CONTAINER" scripts/etl/push-parquet.sh
+export AZURE_STORAGE_ACCOUNT="$STORAGE" AZURE_STORAGE_CONTAINER="$CONTAINER"
+scripts/etl/push-layer.sh silver
+if command -v dbt >/dev/null; then
+  scripts/etl/build-gold.sh && scripts/etl/push-layer.sh gold
+else
+  echo "dbt is not installed, so gold was not built. The weekly ingest job will build it."
+fi
+# An earlier version of this script uploaded silver under parquet/. Remove it.
+if [ -n "$(az storage blob list --account-name "$STORAGE" --auth-mode login -c "$CONTAINER" --prefix parquet/ --num-results 1 --query '[0].name' -o tsv 2>/dev/null)" ]; then
+  az storage blob delete-batch --account-name "$STORAGE" --auth-mode login -s "$CONTAINER" --pattern 'parquet/*' -o none
+fi
 
 # Point the app at Blob. The current image ignores these until the Parquet
 # version is deployed, so this is safe to run before merging.
 az containerapp update -g "$RG" -n "$APP" -o none --set-env-vars \
   DATA_SOURCE=parquet \
-  "PARQUET_BLOB_URL=https://$STORAGE.blob.core.windows.net/$CONTAINER/parquet"
+  "PARQUET_BLOB_URL=https://$STORAGE.blob.core.windows.net/$CONTAINER/silver"
 
 # The ingest workflow reads the account name from a repo variable.
 if command -v gh >/dev/null; then
@@ -74,4 +88,4 @@ if command -v gh >/dev/null; then
 else
   echo "Set the GitHub repo variable AZURE_STORAGE_ACCOUNT=$STORAGE"
 fi
-echo "Done: https://$STORAGE.blob.core.windows.net/$CONTAINER/parquet"
+echo "Done: https://$STORAGE.blob.core.windows.net/$CONTAINER/silver"
