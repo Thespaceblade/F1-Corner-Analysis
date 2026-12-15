@@ -1249,7 +1249,7 @@ export default function ChartPanel({
             )}
           </div>
           <p className="mt-2 text-[10px] text-gray-500">
-            Event markers appear when "Hide outlier laps" is unchecked. Periods (SC/VSC) are shown as highlighted areas with start/end markers.
+            Event markers appear when &quot;Hide outlier laps&quot; is unchecked. Periods (SC/VSC) are shown as highlighted areas with start/end markers.
           </p>
         </div>
       )}
