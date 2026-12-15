@@ -20,7 +20,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +57,7 @@ def _get_json(base: str, path: str, params: dict | None, cache_dir: Path, min_ga
     if cache_file.exists():
         return json.loads(cache_file.read_text())
 
+    last_error: Exception | None = None
     for attempt in range(8):
         wait = min_gap - (time.time() - _last_call.get(base, 0.0))
         if wait > 0:
@@ -78,9 +78,9 @@ def _get_json(base: str, path: str, params: dict | None, cache_dir: Path, min_ga
                 continue
             raise OpenF1Error(f"{url}: HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError) as exc:
+            last_error = exc
             time.sleep(5 * (attempt + 1))
-            last = exc
-    raise OpenF1Error(f"{url}: gave up after retries")
+    raise OpenF1Error(f"{url}: gave up after retries ({last_error})")
 
 
 def openf1(path: str, cache_dir: Path, **params: Any) -> list[dict]:

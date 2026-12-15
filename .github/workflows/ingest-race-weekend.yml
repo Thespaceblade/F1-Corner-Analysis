@@ -35,6 +35,7 @@ permissions:
   contents: write
   pull-requests: write
   id-token: write # OIDC login to Azure for Blob storage
+  actions: write # start CI on the data PR, see the last steps
 
 concurrency:
   group: ingest-race-weekend
@@ -205,6 +206,17 @@ jobs:
           labels: data
           assignees: ${{ github.repository_owner }}
           delete-branch: true
+
+      # A PR opened with GITHUB_TOKEN does not trigger pull_request workflows,
+      # so the data PR would show no checks. workflow_dispatch is the one event
+      # GITHUB_TOKEN may start, and the run attaches to the PR's head commit.
+      - name: Run CI on the data PR
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --repo "${{ github.repository }}" --ref "$INGEST_BRANCH"
+          echo "Started CI for $INGEST_BRANCH (${{ steps.pr.outputs.pull-request-head-sha }}): ${{ steps.pr.outputs.pull-request-url }}"
 
       - name: Fail the run if checks or fetches failed
         if: steps.fetch.outputs.exit != '0' || steps.verify.outputs.exit == '1'

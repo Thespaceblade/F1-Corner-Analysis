@@ -143,7 +143,6 @@ def detect_corners(
         return []
 
     sp = np.asarray(speed_series)
-    d = np.asarray(distance_series)
     n = len(sp)
 
     if n < min_len_pts:
@@ -501,13 +500,11 @@ def match_corners_to_track(
     # Detect corner clusters (corners within 100m of each other)
     # For clusters, we use stricter matching and sequential ordering
     track_corner_distances = []
-    is_fastf1_format = False
     
     for track_corner in track_corners:
         # Check if this is FastF1 format (has "distance" key) or tracks.json format (has "expectedDistanceRange")
         if "distance" in track_corner:
             # FastF1 CircuitInfo format - single distance value
-            is_fastf1_format = True
             track_corner_distances.append(float(track_corner["distance"]))
         elif "expectedDistanceRange" in track_corner:
             # tracks.json format - distance range
