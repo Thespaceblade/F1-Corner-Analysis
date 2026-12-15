@@ -18,7 +18,7 @@ const ROOT = path.join(__dirname, '..')
 const SESSIONS_ROOT = path.join(ROOT, 'public', 'data', 'sessions')
 const INDEX_OUT = path.join(ROOT, 'public', 'data', 'sessions-index.json')
 const SEASON_CACHE_DIR = path.join(ROOT, 'public', 'data', 'season-cache')
-const YEARS = [2025, 2026]
+const YEARS = [2024, 2025, 2026]
 
 function buildSessionsIndex() {
   const index = { years: {} }

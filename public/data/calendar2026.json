@@ -7,7 +7,7 @@
       "name": "Australian Grand Prix",
       "location": "Melbourne",
       "date": "06 - 08 Mar",
-      "officialName": "FORMULA 1 LOUIS VUITTON AUSTRALIAN GRAND PRIX 2026",
+      "officialName": "FORMULA 1 QATAR AIRWAYS AUSTRALIAN GRAND PRIX 2026",
       "country": "Australia",
       "countryCode": "au",
       "status": "completed"
@@ -21,7 +21,8 @@
       "officialName": "FORMULA 1 HEINEKEN CHINESE GRAND PRIX 2026",
       "country": "China",
       "countryCode": "cn",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 3,
@@ -38,23 +39,25 @@
       "round": 4,
       "id": "miami",
       "name": "Miami Grand Prix",
-      "location": "Miami",
+      "location": "Miami Gardens",
       "date": "01 - 03 May",
       "officialName": "FORMULA 1 CRYPTO.COM MIAMI GRAND PRIX 2026",
       "country": "United States",
       "countryCode": "us",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 5,
       "id": "canada",
       "name": "Canadian Grand Prix",
-      "location": "Montreal",
+      "location": "Montréal",
       "date": "22 - 24 May",
       "officialName": "FORMULA 1 LENOVO GRAND PRIX DU CANADA 2026",
       "country": "Canada",
       "countryCode": "ca",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 6,
@@ -96,9 +99,10 @@
       "location": "Silverstone",
       "date": "03 - 05 Jul",
       "officialName": "FORMULA 1 PIRELLI BRITISH GRAND PRIX 2026",
-      "country": "Great Britain",
+      "country": "United Kingdom",
       "countryCode": "gb",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 10,
@@ -106,7 +110,7 @@
       "name": "Belgian Grand Prix",
       "location": "Spa-Francorchamps",
       "date": "17 - 19 Jul",
-      "officialName": "FORMULA 1 MO\u00cbT & CHANDON BELGIAN GRAND PRIX 2026",
+      "officialName": "FORMULA 1 MOËT & CHANDON BELGIAN GRAND PRIX 2026",
       "country": "Belgium",
       "countryCode": "be",
       "status": "completed"
@@ -128,10 +132,11 @@
       "name": "Dutch Grand Prix",
       "location": "Zandvoort",
       "date": "21 - 23 Aug",
-      "officialName": "FORMULA 1 DUTCH GRAND PRIX 2026",
+      "officialName": "FORMULA 1 HEINEKEN DUTCH GRAND PRIX 2026",
       "country": "Netherlands",
       "countryCode": "nl",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 13,
@@ -139,7 +144,7 @@
       "name": "Italian Grand Prix",
       "location": "Monza",
       "date": "04 - 06 Sep",
-      "officialName": "FORMULA 1 ITALIAN GRAND PRIX 2026",
+      "officialName": "FORMULA 1 PIRELLI GRAN PREMIO D’ITALIA 2026",
       "country": "Italy",
       "countryCode": "it",
       "status": "completed"
@@ -150,10 +155,10 @@
       "name": "Spanish Grand Prix",
       "location": "Madrid",
       "date": "11 - 13 Sep",
-      "officialName": "FORMULA 1 GRAN PREMIO DE ESPA\u00d1A 2026",
+      "officialName": "FORMULA 1 TAG HEUER GRAN PREMIO DE ESPAÑA 2026",
       "country": "Spain",
       "countryCode": "es",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 15,
@@ -161,10 +166,10 @@
       "name": "Azerbaijan Grand Prix",
       "location": "Baku",
       "date": "24 - 26 Sep",
-      "officialName": "FORMULA 1 AZERBAIJAN GRAND PRIX 2026",
+      "officialName": "FORMULA 1 QATAR AIRWAYS AZERBAIJAN GRAND PRIX 2026",
       "country": "Azerbaijan",
       "countryCode": "az",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 16,
@@ -173,20 +178,21 @@
       "location": "Kuala Lumpur",
       "date": "02 - 04 Oct",
       "officialName": "FORMULA 1 GULF AIR BAHRAIN GRAND PRIX IN MALAYSIA 2026",
-      "country": "Malaysia",
+      "country": "Bahrain",
       "countryCode": "my",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 17,
       "id": "singapore",
       "name": "Singapore Grand Prix",
-      "location": "Singapore",
+      "location": "Marina Bay",
       "date": "09 - 11 Oct",
-      "officialName": "FORMULA 1 SINGAPORE GRAND PRIX 2026",
+      "officialName": "FORMULA 1 SINGAPORE AIRLINES SINGAPORE GRAND PRIX 2026",
       "country": "Singapore",
       "countryCode": "sg",
-      "status": "upcoming"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 18,
@@ -194,10 +200,10 @@
       "name": "United States Grand Prix",
       "location": "Austin",
       "date": "23 - 25 Oct",
-      "officialName": "FORMULA 1 UNITED STATES GRAND PRIX 2026",
+      "officialName": "FORMULA 1 MSC CRUISES UNITED STATES GRAND PRIX 2026",
       "country": "United States",
       "countryCode": "us",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 19,
@@ -205,21 +211,21 @@
       "name": "Mexico City Grand Prix",
       "location": "Mexico City",
       "date": "30 Oct - 01 Nov",
-      "officialName": "FORMULA 1 GRAN PREMIO DE LA CIUDAD DE M\u00c9XICO 2026",
+      "officialName": "FORMULA 1 GRAN PREMIO DE LA CIUDAD DE MÉXICO 2026",
       "country": "Mexico",
       "countryCode": "mx",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 20,
       "id": "brazil",
-      "name": "S\u00e3o Paulo Grand Prix",
-      "location": "S\u00e3o Paulo",
+      "name": "São Paulo Grand Prix",
+      "location": "São Paulo",
       "date": "06 - 08 Nov",
-      "officialName": "FORMULA 1 GRANDE PR\u00caMIO DE S\u00c3O PAULO 2026",
+      "officialName": "FORMULA 1 MSC CRUISES GRANDE PRÊMIO DE SÃO PAULO 2026",
       "country": "Brazil",
       "countryCode": "br",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 21,
@@ -227,10 +233,10 @@
       "name": "Las Vegas Grand Prix",
       "location": "Las Vegas",
       "date": "20 - 22 Nov",
-      "officialName": "FORMULA 1 LAS VEGAS GRAND PRIX 2026",
+      "officialName": "FORMULA 1 HEINEKEN LAS VEGAS GRAND PRIX 2026",
       "country": "United States",
       "countryCode": "us",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 22,
@@ -238,10 +244,10 @@
       "name": "Qatar Grand Prix",
       "location": "Lusail",
       "date": "27 - 29 Nov",
-      "officialName": "FORMULA 1 QATAR GRAND PRIX 2026",
+      "officialName": "FORMULA 1 QATAR AIRWAYS QATAR GRAND PRIX 2026",
       "country": "Qatar",
       "countryCode": "qa",
-      "status": "upcoming"
+      "status": "completed"
     },
     {
       "round": 23,
@@ -249,10 +255,10 @@
       "name": "Abu Dhabi Grand Prix",
       "location": "Yas Marina",
       "date": "04 - 06 Dec",
-      "officialName": "FORMULA 1 ABU DHABI GRAND PRIX 2026",
+      "officialName": "FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2026",
       "country": "United Arab Emirates",
       "countryCode": "ae",
-      "status": "upcoming"
+      "status": "completed"
     }
   ]
 }

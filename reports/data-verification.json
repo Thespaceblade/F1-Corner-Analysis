@@ -1,0 +1,72 @@
+[
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 8 monaco",
+    "detail": "location 'Monaco', Jolpica says 'Monte Carlo'"
+  },
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 9 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2024,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 24 abu-dhabi",
+    "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 8 monaco",
+    "detail": "location 'Monaco', Jolpica says 'Monte Carlo'"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 10 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2025,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 24 abu-dhabi",
+    "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 5 canada",
+    "detail": "location 'Montr\u00e9al', Jolpica says 'Montreal'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 16",
+    "detail": "name 'Bahrain Grand Prix', Jolpica calls it 'Bahrain Grand Prix in Malaysia'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 20",
+    "detail": "name 'S\u00e3o Paulo Grand Prix', Jolpica calls it 'Brazilian Grand Prix'"
+  },
+  {
+    "year": 2026,
+    "check": "calendar",
+    "severity": "warning",
+    "where": "round 23 abu-dhabi",
+    "detail": "location 'Yas Marina', Jolpica says 'Abu Dhabi'"
+  }
+]

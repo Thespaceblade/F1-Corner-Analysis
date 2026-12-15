@@ -21,7 +21,8 @@
       "officialName": "FORMULA 1 HEINEKEN CHINESE GRAND PRIX 2025",
       "country": "China",
       "countryCode": "cn",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 3,
@@ -29,7 +30,7 @@
       "name": "Japanese Grand Prix",
       "location": "Suzuka",
       "date": "04 - 06 Apr",
-      "officialName": "FORMULA 1 LENOVO JAPANESE GRAND PRIX 2025",
+      "officialName": "FORMULA 1 LENOVO JAPANESE GRAND PRIX 2025 ",
       "country": "Japan",
       "countryCode": "jp",
       "status": "completed"
@@ -60,12 +61,13 @@
       "round": 6,
       "id": "miami",
       "name": "Miami Grand Prix",
-      "location": "Miami",
+      "location": "Miami Gardens",
       "date": "02 - 04 May",
       "officialName": "FORMULA 1 CRYPTO.COM MIAMI GRAND PRIX 2025",
       "country": "United States",
       "countryCode": "us",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 7,
@@ -82,7 +84,7 @@
       "round": 8,
       "id": "monaco",
       "name": "Monaco Grand Prix",
-      "location": "Monte Carlo",
+      "location": "Monaco",
       "date": "23 - 25 May",
       "officialName": "FORMULA 1 TAG HEUER GRAND PRIX DE MONACO 2025",
       "country": "Monaco",
@@ -104,7 +106,7 @@
       "round": 10,
       "id": "canada",
       "name": "Canadian Grand Prix",
-      "location": "Montreal",
+      "location": "Montréal",
       "date": "13 - 15 Jun",
       "officialName": "FORMULA 1 PIRELLI GRAND PRIX DU CANADA 2025",
       "country": "Canada",
@@ -129,7 +131,7 @@
       "location": "Silverstone",
       "date": "04 - 06 Jul",
       "officialName": "FORMULA 1 QATAR AIRWAYS BRITISH GRAND PRIX 2025",
-      "country": "Great Britain",
+      "country": "United Kingdom",
       "countryCode": "gb",
       "status": "completed"
     },
@@ -142,7 +144,8 @@
       "officialName": "FORMULA 1 MOËT & CHANDON BELGIAN GRAND PRIX 2025",
       "country": "Belgium",
       "countryCode": "be",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 14,
@@ -172,7 +175,7 @@
       "name": "Italian Grand Prix",
       "location": "Monza",
       "date": "05 - 07 Sep",
-      "officialName": "FORMULA 1 PIRELLI GRAN PREMIO D'ITALIA 2025",
+      "officialName": "FORMULA 1 PIRELLI GRAN PREMIO D’ITALIA 2025",
       "country": "Italy",
       "countryCode": "it",
       "status": "completed"
@@ -208,7 +211,8 @@
       "officialName": "FORMULA 1 MSC CRUISES UNITED STATES GRAND PRIX 2025",
       "country": "United States",
       "countryCode": "us",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 20,
@@ -230,14 +234,15 @@
       "officialName": "FORMULA 1 MSC CRUISES GRANDE PRÊMIO DE SÃO PAULO 2025",
       "country": "Brazil",
       "countryCode": "br",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 22,
       "id": "las-vegas",
       "name": "Las Vegas Grand Prix",
       "location": "Las Vegas",
-      "date": "20 - 22 Nov",
+      "date": "21 - 23 Nov",
       "officialName": "FORMULA 1 HEINEKEN LAS VEGAS GRAND PRIX 2025",
       "country": "United States",
       "countryCode": "us",
@@ -252,13 +257,14 @@
       "officialName": "FORMULA 1 QATAR AIRWAYS QATAR GRAND PRIX 2025",
       "country": "Qatar",
       "countryCode": "qa",
-      "status": "completed"
+      "status": "completed",
+      "sprint": true
     },
     {
       "round": 24,
       "id": "abu-dhabi",
       "name": "Abu Dhabi Grand Prix",
-      "location": "Yas Marina",
+      "location": "Yas Island",
       "date": "05 - 07 Dec",
       "officialName": "FORMULA 1 ETIHAD AIRWAYS ABU DHABI GRAND PRIX 2025",
       "country": "United Arab Emirates",

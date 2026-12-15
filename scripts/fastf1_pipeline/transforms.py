@@ -522,13 +522,15 @@ def build_session_payload(
         if is_race_session and lap_number == 1:
             flags.append("formation-lap")
 
+        # FastF1 TrackStatus codes: 1 green, 2 yellow, 4 safety car, 5 red flag,
+        # 6 VSC deployed, 7 VSC ending.
         if "2" in status_codes:
             flags.append("yellow-flag")
-        if "3" in status_codes or "4" in status_codes:
+        if "4" in status_codes:
             flags.append("safety-car")
-        if "5" in status_codes or "6" in status_codes:
+        if "6" in status_codes or "7" in status_codes:
             flags.append("virtual-safety-car")
-        if any(code in status_codes for code in {"7", "8", "9"}):
+        if "5" in status_codes:
             flags.append("red-flag")
 
         seen: List[str] = []
