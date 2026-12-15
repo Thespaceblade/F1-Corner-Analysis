@@ -1,6 +1,8 @@
-# Data pipeline: backfill_seasons.py, verify_season_data.py, ingest_summary.py
+# Data pipeline: backfill_seasons.py, verify_season_data.py, ingest_summary.py, etl/session_parquet.py
 # Install with: pip install -r scripts/requirements/requirements-pipeline.txt
 fastf1>=3.6,<4
 numpy>=1.26
 pandas>=2.1
 pytest>=8
+pyarrow>=16
+duckdb>=1.1

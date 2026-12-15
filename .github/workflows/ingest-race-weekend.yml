@@ -1,7 +1,10 @@
 name: Ingest race weekend data
 
-# Pulls every finished session that is missing on disk, rebuilds the caches,
-# re-runs the data checks and opens (or updates) one PR for review.
+# Pulls the Parquet dataset from Azure Blob storage, fetches every finished
+# session that is missing, re-runs the data checks, uploads the new Parquet
+# files and opens (or updates) one PR with the rebuilt caches for review.
+# New sessions show up on the site once that PR merges (the sessions index and
+# season caches ship with the app); re-fetched sessions update right away.
 # Sources: OpenF1 for laps and telemetry, Jolpica for the official
 # classification. F1's own live timing refuses cloud runners, so FastF1's
 # timing backend is not used here.
@@ -31,6 +34,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  id-token: write # OIDC login to Azure for Blob storage
 
 concurrency:
   group: ingest-race-weekend
@@ -39,6 +43,8 @@ concurrency:
 env:
   INGEST_BRANCH: data/race-weekend-ingest
   WORK: ${{ github.workspace }}/cache/ingest
+  AZURE_STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+  AZURE_STORAGE_CONTAINER: f1-data
 
 jobs:
   ingest:
@@ -60,6 +66,25 @@ jobs:
 
       - name: Unit tests for the pipeline scripts
         run: python -m pytest -q tests/python
+
+      - name: Check storage settings
+        run: |
+          if [ -z "$AZURE_STORAGE_ACCOUNT" ]; then
+            echo "::error::Repo variable AZURE_STORAGE_ACCOUNT is not set. Run infra/provision-storage.sh first."
+            exit 1
+          fi
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Pull the Parquet dataset and export session JSON
+        run: |
+          scripts/etl/pull-parquet.sh data/parquet
+          # The fetch and check scripts work on session.json files.
+          python scripts/etl/session_parquet.py export --parquet data/parquet --out public/data/sessions
 
       - name: Pick seasons
         id: seasons
@@ -89,10 +114,17 @@ jobs:
             --summary-json "$WORK/summary.json"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
+      - name: Convert to Parquet
+        run: |
+          python scripts/etl/session_parquet.py build --sessions public/data/sessions \
+            --out data/parquet --changed-list "$WORK/changed-parquet.txt"
+          cat "$WORK/changed-parquet.txt"
+
       - name: Anything new?
         id: changed
         run: |
-          if [ -n "$(git status --porcelain -- public/data)" ]; then
+          # public/data/sessions is not tracked any more; git status covers the calendars.
+          if [ -s "$WORK/changed-parquet.txt" ] || [ -n "$(git status --porcelain -- public/data)" ]; then
             echo "yes=true" >> "$GITHUB_OUTPUT"
             git status --short -- public/data | head -50
           else
@@ -128,6 +160,16 @@ jobs:
           python scripts/validation/verify_season_data.py --years $years --fresh
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
+      - name: Upload new Parquet files
+        id: upload
+        # Same rule as the failure step below: exit 1 means a real data error.
+        if: steps.changed.outputs.yes == 'true' && steps.verify.outputs.exit != '1'
+        run: |
+          if [ -s "$WORK/changed-parquet.txt" ]; then
+            scripts/etl/push-parquet.sh "$WORK/changed-parquet.txt"
+            echo "uploaded=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Write PR text
         if: steps.changed.outputs.yes == 'true'
         run: |
@@ -138,6 +180,12 @@ jobs:
             --backfill-exit "${{ steps.fetch.outputs.exit }}" \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --body-out "$WORK/pr-body.md" --title-out "$WORK/pr-title.txt"
+          if [ "${{ steps.upload.outputs.uploaded }}" = "true" ]; then
+            printf '\n### Parquet\n\nUploaded %s changed files to Blob storage (%s/f1-data/parquet).\n' \
+              "$(grep -vc '^manifest.json$' "$WORK/changed-parquet.txt")" "$AZURE_STORAGE_ACCOUNT" >> "$WORK/pr-body.md"
+          elif [ -s "$WORK/changed-parquet.txt" ]; then
+            printf '\n### Parquet\n\nNot uploaded: the data checks failed. Fix and re-run the workflow.\n' >> "$WORK/pr-body.md"
+          fi
           echo "TITLE=$(cat "$WORK/pr-title.txt")" >> "$GITHUB_ENV"
           cat "$WORK/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
 

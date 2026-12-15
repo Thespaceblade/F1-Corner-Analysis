@@ -95,8 +95,8 @@ DATABASE_URL=your_neon_database_url
 # SUPABASE_DB_URL=your_supabase_connection_string
 ```
 
-If not using a database, the application will use file-based data from `public/data/sessions/` in local development.
-The production site on Azure also uses the file-backed data, which ships inside the container image. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
+Session data is stored as Parquet in Azure Blob storage and queried with DuckDB. For local development run `npm run data:pull` and set `DATA_SOURCE=parquet` in `.env.local`, or `npm run data:export` to get the `public/data/sessions/` JSON files. See [scripts/etl/README.md](scripts/etl/README.md).
+The production site on Azure reads the same Parquet dataset from Blob storage. `DATA_SOURCE=database` + `DATABASE_URL` (or `SUPABASE_DB_URL`) and `REMOTE_DATA_URL` remain available as optional data sources.
 
 **For Chatbot Feature** (optional):
 ```env

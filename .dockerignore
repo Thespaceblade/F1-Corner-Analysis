@@ -17,4 +17,5 @@ output
 .DS_Store
 **/__pycache__
 **/*.py
-public/data/sessions/__generated_cache__
+public/data/sessions
+data

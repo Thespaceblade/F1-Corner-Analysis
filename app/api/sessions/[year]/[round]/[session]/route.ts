@@ -4,6 +4,11 @@ import path from 'path'
 import { isDatabaseEnabled } from '../../../../../../lib/db'
 import { loadSessionPayloadFromDatabase } from '../../../../../../lib/databaseData'
 import { isRemoteDataEnabled, fetchFromRemote } from '../../../../../../lib/remoteData'
+import {
+  isParquetEnabled,
+  loadSessionPayloadFromParquet,
+  ParquetNotFoundError,
+} from '../../../../../../lib/parquetData'
 import { getCalendarForYear } from '../../../../../../lib/calendarData'
 import {
   describeSessionEvent,
@@ -131,6 +136,11 @@ function filterDrivers(payload: any, driverCodes: string[]) {
   }
 }
 
+// ?summary=1 drops laps and corner telemetry: enough for results and podiums.
+function toSummary(payload: any) {
+  return { ...payload, laps: [], corners: {} }
+}
+
 // Helper function to read file with timeout
 async function readFileWithTimeout(filePath: string, timeoutMs: number = 30000): Promise<string> {
   return Promise.race([
@@ -147,6 +157,7 @@ export async function GET(request: Request, { params }: Params) {
   const isVercelRuntime = process.env.VERCEL === '1'
   const url = new URL(request.url)
   const driversFilter = normalizeDriverCodes(url.searchParams.get('drivers'))
+  const summaryOnly = url.searchParams.get('summary') === '1'
 
   const startTime = Date.now()
 
@@ -165,7 +176,7 @@ export async function GET(request: Request, { params }: Params) {
         ? Object.keys((payload as { drivers?: Record<string, unknown> }).drivers ?? {}).length
         : 0
       console.log(`[API] Proxied session ${year}/${round}/${session} from remote in ${elapsed}ms (${driverCount} drivers)`)
-      return NextResponse.json(payload)
+      return NextResponse.json(summaryOnly ? toSummary(payload) : payload)
     }
 
     // Database (Neon, Supabase, etc.)
@@ -185,6 +196,39 @@ export async function GET(request: Request, { params }: Params) {
       const driverCount = Object.keys(payload.drivers ?? {}).length
       const lapCount = payload.laps?.length ?? 0
       console.log(`[API] Loaded session ${year}/${round}/${session} from database in ${elapsed}ms (${driverCount} drivers, ${lapCount} laps)`)
+      return NextResponse.json(summaryOnly ? toSummary(payload) : payload)
+    }
+
+    // Parquet dataset (Azure Blob or a local folder), queried with DuckDB
+    if (isParquetEnabled()) {
+      let payload
+      try {
+        payload = await loadSessionPayloadFromParquet({
+          year,
+          round,
+          session,
+          driversFilter,
+          includeCorners: !summaryOnly,
+          includeLaps: !summaryOnly,
+        })
+      } catch (parquetError) {
+        if (parquetError instanceof ParquetNotFoundError) {
+          return NextResponse.json(
+            { error: 'Session data not found', details: parquetError.message, params: { year, round, session } },
+            { status: 404 },
+          )
+        }
+        throw parquetError
+      }
+      const mismatch = assertPayloadMatchesRound(year, round, payload)
+      if (mismatch) {
+        console.error(`[API] Rejected mismatched parquet session ${year}/${round}/${session}`)
+        return mismatch
+      }
+      const elapsed = Date.now() - startTime
+      const driverCount = Object.keys(payload.drivers ?? {}).length
+      const lapCount = payload.laps?.length ?? 0
+      console.log(`[API] Loaded session ${year}/${round}/${session} from parquet in ${elapsed}ms (${driverCount} drivers, ${lapCount} laps)`)
       return NextResponse.json(payload)
     }
 
@@ -215,7 +259,7 @@ export async function GET(request: Request, { params }: Params) {
       const lapCount = filtered.laps?.length ?? 0
       console.log(`[API] Loaded session ${year}/${round}/${session} from file in ${elapsed}ms (${driverCount} drivers, ${lapCount} laps)`)
       
-      return NextResponse.json(filtered)
+      return NextResponse.json(summaryOnly ? toSummary(filtered) : filtered)
     } catch (fileError) {
       // File not found - suggest using database
       if (fileError instanceof Error && (fileError.message.includes('ENOENT') || fileError.message.includes('not found'))) {
