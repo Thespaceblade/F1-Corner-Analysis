@@ -16,6 +16,7 @@ import AppNav from './AppNav'
 import { loadSessionData, SessionPayload } from '../lib/sessionDataClient'
 import { aggregateCornerPerformance } from '../lib/cornerPerformanceAggregator'
 import { trackInfo } from '../lib/trackInfo'
+import { resolveTrackKey, type VenueByYear } from '../lib/trackVenue'
 import { filterDriversForTrack } from '../lib/trackDrivers'
 import { getAvailableCalendarYears, getCalendarForYear, type SeasonCalendar } from '../lib/calendarData'
 import { getSupportedSeasonYears } from '../lib/teamData'
@@ -39,6 +40,7 @@ type TrackData = {
 }
 
 type TracksData = {
+  venueByYear?: VenueByYear
   tracks: {
     [key: string]: TrackData
   }
@@ -372,7 +374,9 @@ export default function ClientPage({ trackId }: ClientPageProps){
     }
   }, [selectedTrack, selectedSession, selectedDrivers, selectedYear])
 
-  const currentTrack = trackData?.tracks[selectedTrack]
+  // The circuit actually raced that year (e.g. 2026 Bahrain GP at Sepang)
+  const venueKey = resolveTrackKey(trackData, selectedTrack, selectedYear)
+  const currentTrack = trackData?.tracks[venueKey]
   
   // Filter state for corner performance
   const [cornerFilter, setCornerFilter] = useState<{
@@ -792,49 +796,49 @@ export default function ClientPage({ trackId }: ClientPageProps){
               </div>
               
               {/* Track Information Section */}
-              {trackInfo[selectedTrack] && (
+              {trackInfo[venueKey] && (
                 <div className="mt-4 space-y-3 text-sm">
                   <div>
                     <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
                       Location
                     </div>
-                    <div className="text-gray-300">{trackInfo[selectedTrack].location}</div>
+                    <div className="text-gray-300">{trackInfo[venueKey].location}</div>
                   </div>
                   
-                  {trackInfo[selectedTrack].trackLength && (
+                  {trackInfo[venueKey].trackLength && (
                     <div>
                       <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
                         Track Length
                       </div>
-                      <div className="text-gray-300">{trackInfo[selectedTrack].trackLength}</div>
+                      <div className="text-gray-300">{trackInfo[venueKey].trackLength}</div>
                     </div>
                   )}
                   
-                  {trackInfo[selectedTrack].elevationChange && (
+                  {trackInfo[venueKey].elevationChange && (
                     <div>
                       <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
                         Elevation Change
                       </div>
-                      <div className="text-gray-300">{trackInfo[selectedTrack].elevationChange}</div>
+                      <div className="text-gray-300">{trackInfo[venueKey].elevationChange}</div>
                     </div>
                   )}
                   
-                  {trackInfo[selectedTrack].firstGrandPrix && (
+                  {trackInfo[venueKey].firstGrandPrix && (
                     <div>
                       <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
                         First Grand Prix
                       </div>
-                      <div className="text-gray-300">{trackInfo[selectedTrack].firstGrandPrix}</div>
+                      <div className="text-gray-300">{trackInfo[venueKey].firstGrandPrix}</div>
                     </div>
                   )}
                   
-                  {trackInfo[selectedTrack].funFacts && trackInfo[selectedTrack].funFacts!.length > 0 && (
+                  {trackInfo[venueKey].funFacts && trackInfo[venueKey].funFacts!.length > 0 && (
                     <div>
                       <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-2">
                         Fun Facts
                       </div>
                       <ul className="space-y-1.5 text-gray-300">
-                        {trackInfo[selectedTrack].funFacts!.map((fact, idx) => (
+                        {trackInfo[venueKey].funFacts!.map((fact, idx) => (
                           <li key={idx} className="flex items-start gap-2">
                             <span className="text-accent mt-0.5">•</span>
                             <span className="text-xs leading-relaxed">{fact}</span>

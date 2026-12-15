@@ -10,6 +10,7 @@ import { getCountryFlagIcon } from '../lib/countryFlags'
 import { getDriverPhoto } from '../lib/driverPhotos'
 import { getDriverColor, getDriverName } from '../lib/teamData'
 import { trackInfo } from '../lib/trackInfo'
+import { resolveTrackKey, type VenueByYear } from '../lib/trackVenue'
 import LoadingIndicator from './LoadingIndicator'
 import RedTrackSilhouette from './RedTrackSilhouette'
 import CircuitTrackStage, {
@@ -77,6 +78,7 @@ function TrackVisualiserPodium({
 }
 
 type TracksJson = {
+  venueByYear?: VenueByYear
   tracks: Record<
     string,
     {
@@ -389,7 +391,7 @@ export default function TrackSelectorPage() {
     const seen = new Set<string>()
     const cards: TrackCard[] = []
 
-    const resolveSvg = (id: string) => trackData.tracks[id]?.svgFile ?? null
+    const resolveSvg = (id: string) => trackData.tracks[resolveTrackKey(trackData, id, selectedYear)]?.svgFile ?? null
     const formatFallback = (id: string) =>
       id
         .split('-')
@@ -478,7 +480,7 @@ export default function TrackSelectorPage() {
   const progressPct =
     tracks.length > 0 ? Math.round((availableCount / tracks.length) * 100) : 0
 
-  const info = selected ? trackInfo[selected.id] : undefined
+  const info = selected ? trackInfo[resolveTrackKey(trackData, selected.id, selectedYear)] : undefined
 
   // Fit the contoured red frame snugly around the rail label + control dock.
   useEffect(() => {
@@ -807,7 +809,7 @@ export default function TrackSelectorPage() {
                           <div className="track-visualiser-stage-swap">
                             <CircuitTrackStage
                               svgFile={selected.svgFile}
-                              corners={trackData.tracks[selected.id]?.corners}
+                              corners={trackData.tracks[resolveTrackKey(trackData, selected.id, selectedYear)]?.corners}
                               reducedMotion={reducedMotion}
                               scaleFactor={getCircuitVisualScale(selected.id, tracks)}
                               autoSpin

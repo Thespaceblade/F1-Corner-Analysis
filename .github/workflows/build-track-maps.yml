@@ -2,7 +2,10 @@ name: Build track maps
 
 # Rebuilds a circuit's SVG map and tracks.json corners from OpenF1 positions and
 # official MultiViewer corner data. Run it by hand when a new circuit joins the
-# calendar; the outputs come back as an artifact to review and commit.
+# calendar; the outputs come back as an artifact to review and commit. When the
+# circuit has no official corner feed yet, add its corners to
+# scripts/tracks/corner_specs.json from the official map and rebuild locally with
+# --from-report using the raw inputs from the artifact.
 on:
   workflow_dispatch:
     inputs:
@@ -11,12 +14,9 @@ on:
       track_id: { description: "tracks.json key", required: true }
       name: { description: "Display name", required: true }
       svg: { description: "SVG file name in public/Tracks", required: true }
-  push:
-    branches: [claude/project-thread-5ms5af]
-    paths: [scripts/tracks/**, .github/workflows/build-track-maps.yml]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -26,25 +26,16 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install numpy
-      - name: Build from inputs
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build
+        env:
+          YEAR: ${{ inputs.year }}
+          MATCH: ${{ inputs.match }}
+          TRACK_ID: ${{ inputs.track_id }}
+          NAME: ${{ inputs.name }}
+          SVG: ${{ inputs.svg }}
         run: >
-          python -m scripts.tracks.build_track_geometry --year "${{ inputs.year }}" --match "${{ inputs.match }}"
-          --track-id "${{ inputs.track_id }}" --name "${{ inputs.name }}" --svg "${{ inputs.svg }}"
-      - name: Build Madring and Sepang
-        if: github.event_name == 'push'
-        run: |
-          python -m scripts.tracks.build_track_geometry --year 2026 --match madrid,madring \
-            --track-id madrid --name "Spanish Grand Prix" --svg madrid.svg --from-report
-          python -u -m scripts.tracks.build_track_geometry --year 2026 --match "sepang,kuala lumpur,malaysia" \
-            --track-id sepang --name "Bahrain Grand Prix (Sepang)" --svg sepang.svg || true
-      - name: Commit raw inputs (temporary)
-        if: github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f reports/track-geometry/*.raw.json
-          git commit -m "Raw OpenF1 inputs for Madring and Sepang maps" && git push origin HEAD:${{ github.ref_name }}
+          python -m scripts.tracks.build_track_geometry --year "$YEAR" --match "$MATCH"
+          --track-id "$TRACK_ID" --name "$NAME" --svg "$SVG"
       - uses: actions/upload-artifact@v4
         with:
           name: track-maps
@@ -52,3 +43,4 @@ jobs:
             public/Tracks/*.svg
             public/data/tracks.json
             reports/track-geometry/
+            scripts/tracks/corner_specs.json

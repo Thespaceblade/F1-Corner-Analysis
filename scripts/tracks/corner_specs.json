@@ -94,5 +94,73 @@
         "at": 5157
       }
     ]
+  },
+  "sepang": {
+    "source": "Official Sepang International Circuit layout, turns 1-15 (T1 right hairpin, T9 and T15 left hairpins).",
+    "rotation": 0,
+    "corners": [
+      {
+        "number": 1,
+        "at": 680
+      },
+      {
+        "number": 2,
+        "at": 752
+      },
+      {
+        "number": 3,
+        "at": 1057
+      },
+      {
+        "number": 4,
+        "at": 1533
+      },
+      {
+        "number": 5,
+        "at": 1950
+      },
+      {
+        "number": 6,
+        "at": 2100
+      },
+      {
+        "number": 7,
+        "at": 2514
+      },
+      {
+        "number": 8,
+        "at": 2602
+      },
+      {
+        "number": 9,
+        "at": 3115
+      },
+      {
+        "number": 10,
+        "at": 3231
+      },
+      {
+        "number": 11,
+        "at": 3446
+      },
+      {
+        "number": 12,
+        "at": 3771,
+        "snap": false
+      },
+      {
+        "number": 13,
+        "at": 3835,
+        "snap": false
+      },
+      {
+        "number": 14,
+        "at": 4168
+      },
+      {
+        "number": 15,
+        "at": 5110
+      }
+    ]
   }
 }

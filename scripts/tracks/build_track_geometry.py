@@ -38,6 +38,7 @@ MULTIVIEWER = "https://api.multiviewer.app/api/v1/circuits/{key}/{year}"
 SVG_LONG_SIDE = 700
 SVG_PAD = 20
 RANGE_HALF_WIDTH_M = 30.0
+SECTOR_COLOURS = ("#EF4444", "#3B82F6", "#FBBF24")
 
 
 def get_json(url: str, params: dict | None = None) -> object:
@@ -157,7 +158,9 @@ def corners_from_spec(track_id: str, xs: np.ndarray, ys: np.ndarray, ds: np.ndar
         if spec.get("snap", True):
             window = np.where(np.abs(D - at) <= 25)[0]
             sign = np.sign(k[i]) or 1.0
-            i = int(window[np.argmax(k[window] * sign)])
+            turn = k[window] * sign
+            # middle of the sharpest stretch, so a plateau doesn't pull it to one end
+            i = int(round(window[turn >= 0.97 * turn.max()].mean()))
         out.append({"number": spec["number"], "distance": float(D[i]), "trackPosition": {"x": float(X[i]), "y": float(Y[i])}})
     return out
 
@@ -214,7 +217,7 @@ def fetch_raw(args: argparse.Namespace) -> dict:
 
 
 def build(args: argparse.Namespace, raw: dict) -> int:
-    session, lap, car, loc, circuit = raw["session"], raw["lap"], raw["car"], raw["location"], raw["circuit"]
+    lap, car, loc, circuit = raw["lap"], raw["car"], raw["location"], raw["circuit"]
     start = ts(lap["date_start"])
     end = start + float(lap["lap_duration"])
     car_t, car_d = cumulative_distance(car, start)
@@ -253,15 +256,29 @@ def build(args: argparse.Namespace, raw: dict) -> int:
         return (x2 - min_x) * scale + SVG_PAD, (-y2 - min_y) * scale + SVG_PAD
 
     sx, sy = to_svg(xs, ys)
-    path_d = "M " + " L ".join(f"{a:.1f},{b:.1f}" for a, b in zip(sx, sy)) + " Z"
+    # Same layout as the other maps: per sector, a grey asphalt path (the 3D
+    # stage reads stroke #374151) under a thin sector-coloured line.
+    s1, s2 = lap.get("duration_sector_1"), lap.get("duration_sector_2")
+    cuts = [0, len(sx)]
+    if s1 and s2:
+        cuts = [0, int(np.searchsorted(loc_t, s1)), int(np.searchsorted(loc_t, s1 + s2)), len(sx)]
+    pts = [f"{a:.1f},{b:.1f}" for a, b in zip(sx, sy)] + [f"{sx[0]:.1f},{sy[0]:.1f}"]
+    layers = []
+    for n, (lo, hi) in enumerate(zip(cuts[:-1], cuts[1:])):
+        seg = pts[lo:hi + 1]  # overlap one point so sectors join
+        if n == len(cuts) - 2:
+            seg = pts[lo:]
+        d = "M " + " L ".join(seg)
+        colour = SECTOR_COLOURS[n] if len(cuts) == 4 else SECTOR_COLOURS[2]
+        layers.append(f'<path d="{d}" stroke="#374151" stroke-width="8" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>')
+        layers.append(f'<path d="{d}" stroke="{colour}" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>')
     svg = (
         f'<svg id="minimap-svg" width="100%" height="100%" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg">'
-        f'<path d="{path_d}" stroke="#FBBF24" stroke-width="2" fill="none" '
-        f'stroke-linejoin="round" vector-effect="non-scaling-stroke"/>\n'
-        f'    <g id="moving-circle-group">\n'
+        + "".join(layers)
+        + "\n    <g id=\"moving-circle-group\">\n"
         f'        <circle cx="{sx[0]:.1f}" cy="{sy[0]:.1f}" r="20" fill="#000000" vector-effect="non-scaling-stroke"/>\n'
         f'        <circle cx="{sx[0]:.1f}" cy="{sy[0]:.1f}" r="7" fill="#FFFFFF" vector-effect="non-scaling-stroke"/>\n'
-        f"    </g></svg>\n"
+        "    </g></svg>\n"
     )
     svg_path = ROOT / "public" / "Tracks" / args.svg
     svg_path.write_text(svg)
@@ -270,16 +287,19 @@ def build(args: argparse.Namespace, raw: dict) -> int:
     for i, c in enumerate(raw_corners, start=1):
         px, py = float(c["trackPosition"]["x"]), float(c["trackPosition"]["y"])
         dist = c["distance"] if "distance" in c else project(px, py, xs, ys, ds)[0]
-        window = (car_d >= dist - 30) & (car_d <= dist + 30)
+        window = (car_d >= dist - 40) & (car_d <= dist + 30)
         min_speed = float(car_v[window].min()) if window.any() else float("nan")
+        # Session corner data marks a corner where speed bottoms out, which for
+        # slow corners is often a little before the geometric apex: cover both.
+        slowest = float(car_d[window][np.argmin(car_v[window])]) if window.any() else dist
         cx, cy = to_svg(np.array([px]), np.array([py]))
         corners.append({
             "number": i,
             "label": f"{c['number']}{c.get('letter') or ''}",
             "type": corner_type(min_speed),
             "expectedDistanceRange": {
-                "min": round(max(0.0, dist - RANGE_HALF_WIDTH_M), 1),
-                "max": round(dist + RANGE_HALF_WIDTH_M, 1),
+                "min": round(max(0.0, min(dist, slowest) - RANGE_HALF_WIDTH_M), 1),
+                "max": round(max(dist, slowest) + RANGE_HALF_WIDTH_M, 1),
             },
             "x": round(float(cx[0]), 1),
             "y": round(float(cy[0]), 1),

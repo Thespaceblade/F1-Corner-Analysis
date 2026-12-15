@@ -221,13 +221,23 @@ export const trackInfo: Record<string, TrackInfo> = {
     ]
   },
   'madrid': {
-    location: 'Madrid, Spain',
-    elevationChange: 'TBD',
+    location: 'Madrid, Spain (IFEMA)',
+    trackLength: '5.416 km',
     firstGrandPrix: 2026,
     funFacts: [
-      'Madrid is scheduled to host the Spanish Grand Prix from 2026',
-      'The 2026 calendar includes both Barcelona and Madrid as separate Spanish rounds',
-      'This venue remains disabled in the app until official session data exists'
+      'Madring is a hybrid street circuit built around the IFEMA exhibition grounds',
+      'La Monumental (Turn 12) is a long banked right-hander with 24% banking',
+      'The track has 22 corners and two tunnel sections under a motorway'
+    ]
+  },
+  'sepang': {
+    location: 'Sepang, Malaysia',
+    trackLength: '5.543 km',
+    firstGrandPrix: 1999,
+    funFacts: [
+      'Hosted the 2026 Bahrain Grand Prix after the race moved from Sakhir',
+      'Hosted the Malaysian Grand Prix from 1999 to 2017',
+      'Two long straights meet at the Turn 15 hairpin, a classic overtaking spot'
     ]
   },
   'united-states': {
