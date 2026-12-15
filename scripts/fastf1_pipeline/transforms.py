@@ -102,12 +102,45 @@ OUTLIER_FLAGS = {
 }
 
 
+def resolve_track_key(tracks_data: Dict[str, Any], round_slug: str, year: int | None) -> str:
+    """tracks.json key for a round, honouring one-off venue changes (venueByYear)."""
+    if year is None:
+        return round_slug
+    return tracks_data.get("venueByYear", {}).get(round_slug, {}).get(str(year), round_slug)
+
+
+def scale_track_corners(
+    track_corners: List[Dict[str, Any]] | None, track_length: float | None, lap_length: float | None
+) -> List[Dict[str, Any]] | None:
+    """
+    Stretch tracks.json distance ranges to one lap's measured length.
+
+    Distance is integrated from ~4 Hz speed samples, so a lap can measure 1-2%
+    shorter or longer than the reference lap, which puts corners late in the lap
+    50+ m off. Only tracks that record lengthMeters are scaled, and only by up to 5%.
+    """
+    if not track_corners or not track_length or not lap_length:
+        return track_corners
+    factor = lap_length / track_length
+    if not 0.95 <= factor <= 1.05:
+        return track_corners
+    scaled = []
+    for corner in track_corners:
+        rng = corner.get("expectedDistanceRange")
+        if rng:
+            corner = {**corner, "expectedDistanceRange": {"min": rng["min"] * factor, "max": rng["max"] * factor}}
+        scaled.append(corner)
+    return scaled
+
+
 def process_session_corners(
     session: Any,
     laps_df: pd.DataFrame,
     round_slug: str,
     selected_drivers: Sequence[str] | None = None,
     process_fastest_only: bool = False,
+    *,
+    year: int | None = None,
     use_advanced_corner_detection: bool = True,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """
@@ -117,6 +150,8 @@ def process_session_corners(
         session: FastF1 session object
         laps_df: DataFrame of laps
         round_slug: Round slug for loading track corner definitions
+        year: Season, so a round held at another venue that year (2026 Bahrain GP
+            at Sepang) uses that venue's corners; see venueByYear in tracks.json
         selected_drivers: Filter to specific drivers (optional)
         process_fastest_only: If True, only process fastest lap per driver (faster)
         use_advanced_corner_detection: If False, disable throttle/brake-based detection (faster but may miss fast corners)
@@ -155,13 +190,16 @@ def process_session_corners(
 
     # Load track corner definitions from tracks.json (for corner types and SVG positions)
     track_corners = None
+    track_length = None
     try:
         config = PipelineConfig()
         tracks_path = config.root / "public" / "data" / "tracks.json"
         if tracks_path.exists():
             tracks_data = json.loads(tracks_path.read_text())
-            if round_slug in tracks_data.get("tracks", {}):
-                track_corners = tracks_data["tracks"][round_slug].get("corners", [])
+            track_key = resolve_track_key(tracks_data, round_slug, year)
+            if track_key in tracks_data.get("tracks", {}):
+                track_corners = tracks_data["tracks"][track_key].get("corners", [])
+                track_length = tracks_data["tracks"][track_key].get("lengthMeters")
     except Exception:
         # If we can't load track corners, continue without matching
         track_corners = None
@@ -313,9 +351,10 @@ def process_session_corners(
                 )
             elif track_corners:
                 # Fall back to tracks.json if FastF1 corners not available
+                lap_length = float(telemetry["Distance"].max()) if "Distance" in telemetry else None
                 corner_metrics = match_corners_to_track(
                     corner_metrics,
-                    track_corners,
+                    scale_track_corners(track_corners, track_length, lap_length),
                     tolerance_meters=50.0,
                 )
 
@@ -571,6 +610,7 @@ def build_session_payload(
         session,
         laps_df,
         identifier.round_slug,
+        year=identifier.year,
         selected_drivers=selected_drivers,
         use_advanced_corner_detection=False,  # Disabled for performance - basic speed-based detection is sufficient
     )

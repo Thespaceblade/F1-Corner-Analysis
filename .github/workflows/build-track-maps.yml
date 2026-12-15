@@ -1,0 +1,46 @@
+name: Build track maps
+
+# Rebuilds a circuit's SVG map and tracks.json corners from OpenF1 positions and
+# official MultiViewer corner data. Run it by hand when a new circuit joins the
+# calendar; the outputs come back as an artifact to review and commit. When the
+# circuit has no official corner feed yet, add its corners to
+# scripts/tracks/corner_specs.json from the official map and rebuild locally with
+# --from-report using the raw inputs from the artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      year: { description: "Season", required: true, default: "2026" }
+      match: { description: "OpenF1 location/circuit/country text, comma separated", required: true }
+      track_id: { description: "tracks.json key", required: true }
+      name: { description: "Display name", required: true }
+      svg: { description: "SVG file name in public/Tracks", required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install numpy
+      - name: Build
+        env:
+          YEAR: ${{ inputs.year }}
+          MATCH: ${{ inputs.match }}
+          TRACK_ID: ${{ inputs.track_id }}
+          NAME: ${{ inputs.name }}
+          SVG: ${{ inputs.svg }}
+        run: >
+          python -m scripts.tracks.build_track_geometry --year "$YEAR" --match "$MATCH"
+          --track-id "$TRACK_ID" --name "$NAME" --svg "$SVG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: track-maps
+          path: |
+            public/Tracks/*.svg
+            public/data/tracks.json
+            reports/track-geometry/
+            scripts/tracks/corner_specs.json
