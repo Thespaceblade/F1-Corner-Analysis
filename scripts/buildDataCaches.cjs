@@ -18,7 +18,19 @@ const ROOT = path.join(__dirname, '..')
 const SESSIONS_ROOT = path.join(ROOT, 'public', 'data', 'sessions')
 const INDEX_OUT = path.join(ROOT, 'public', 'data', 'sessions-index.json')
 const SEASON_CACHE_DIR = path.join(ROOT, 'public', 'data', 'season-cache')
-const YEARS = [2024, 2025, 2026]
+// Every season that has a calendar file, so a new season is picked up without
+// editing this script. SEASON_CACHE_YEARS="2026 2027" narrows it.
+const YEARS = (process.env.SEASON_CACHE_YEARS || '')
+  .split(/[\s,]+/)
+  .filter(Boolean)
+  .map(Number)
+const DATA_ROOT = path.join(ROOT, 'public', 'data')
+if (YEARS.length === 0 && fs.existsSync(DATA_ROOT)) {
+  for (const name of fs.readdirSync(DATA_ROOT).sort()) {
+    const match = /^calendar(\d{4})\.json$/.exec(name)
+    if (match) YEARS.push(Number(match[1]))
+  }
+}
 
 function buildSessionsIndex() {
   const index = { years: {} }

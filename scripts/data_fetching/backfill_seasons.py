@@ -341,6 +341,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--source", choices=("auto", "fastf1", "openf1"), default="auto",
                         help="auto tries FastF1 first and switches to OpenF1 + Jolpica if F1's timing server refuses it.")
     parser.add_argument("--no-telemetry", action="store_true", help="Skip car telemetry (results and laps only, much faster).")
+    parser.add_argument("--summary-json", type=Path,
+                        help="Write what changed (calendar edits, fetched and failed sessions) to this file. Used by the scheduled ingest job.")
     return parser.parse_args(argv)
 
 
@@ -355,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     config = PipelineConfig()
     failures: list[str] = []
     fetched = skipped = 0
+    summary: dict[str, list] = {"calendar_changes": [], "fetched": [], "failed": []}
 
     for year in args.years:
         print(f"\n=== {year} ===", flush=True)
@@ -364,6 +367,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"calendar{year}.json: {len(weekends)} rounds, {len(changes)} change(s)")
         for line in changes:
             print(line)
+            summary["calendar_changes"].append({"year": year, "change": line.strip()})
         if args.calendar_only:
             continue
 
@@ -384,14 +388,20 @@ def main(argv: list[str] | None = None) -> int:
                 started = time.time()
                 status, message = fetch_one(year, w, code, config, args.retries, args.source)
                 print(f" {status} ({time.time() - started:.0f}s)", flush=True)
+                entry = {"year": year, "round": w.round, "slug": w.slug, "name": w.name, "session": code}
                 if status == "ok":
                     fetched += 1
+                    summary["fetched"].append(entry)
                 else:
                     failures.append(f"{year} {w.slug} {code}: {message}")
+                    summary["failed"].append({**entry, "error": message})
 
     print(f"\nDone. fetched={fetched} already-present={skipped} failed={len(failures)}")
     for line in failures:
         print(f"  FAILED {line}")
+    if args.summary_json:
+        args.summary_json.parent.mkdir(parents=True, exist_ok=True)
+        args.summary_json.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     return 1 if failures else 0
 
 
