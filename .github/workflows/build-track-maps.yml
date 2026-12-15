@@ -15,6 +15,9 @@ on:
     branches: [claude/project-thread-5ms5af]
     paths: [scripts/tracks/**, .github/workflows/build-track-maps.yml]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -35,6 +38,13 @@ jobs:
             --track-id madrid --name "Spanish Grand Prix" --svg madrid.svg || true
           python -m scripts.tracks.build_track_geometry --year 2026 --match sepang,kuala lumpur,malaysia \
             --track-id sepang --name "Bahrain Grand Prix (Sepang)" --svg sepang.svg || true
+      - name: Commit raw inputs (temporary)
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f reports/track-geometry/*.raw.json
+          git commit -m "Raw OpenF1 inputs for Madring and Sepang maps" && git push origin HEAD:${{ github.ref_name }}
       - uses: actions/upload-artifact@v4
         with:
           name: track-maps
