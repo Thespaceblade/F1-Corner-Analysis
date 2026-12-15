@@ -41,6 +41,11 @@ const links: Array<{
     match: (path) => path === '/drivers' || path.startsWith('/drivers/'),
   },
   {
+    href: '/analysis',
+    label: 'Analysis',
+    match: (path) => path === '/analysis' || path.startsWith('/analysis/'),
+  },
+  {
     href: 'https://github.com/Thespaceblade/F1-Corner-Analysis',
     label: 'Source',
     match: () => false,

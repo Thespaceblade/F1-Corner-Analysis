@@ -322,6 +322,13 @@ For each detected corner, the pipeline calculates:
 - **Distances**: Entry distance, apex distance, exit distance, braking distance, acceleration distance
 - **Matching**: Corner number and type (slow/medium/fast) from track definitions
 
+## Analytics
+
+Driver corner speed and braking comparisons, tyre wear curves and a qualifying pace
+prediction model live in `scripts/analytics/` and show on the site at `/analysis`.
+See [scripts/analytics/README.md](scripts/analytics/README.md) for the method,
+results and how to rebuild them.
+
 ## API Endpoints
 
 ### List Available Sessions

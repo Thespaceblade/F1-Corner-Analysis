@@ -152,6 +152,10 @@ jobs:
           node scripts/buildDataCaches.cjs
           kill "$server" || true
 
+      - name: Rebuild analytics (corner comparisons, tyre wear, pace model)
+        if: steps.changed.outputs.yes == 'true'
+        run: python -m scripts.analytics.build_analytics
+
       - name: Run data checks
         id: verify
         if: steps.changed.outputs.yes == 'true'
