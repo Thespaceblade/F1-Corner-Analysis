@@ -39,10 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The pipeline tests need no session data or web code.
+          # The pipeline tests need no session data or web code, only the
+          # track definitions (public/data/tracks.json and the map SVGs).
           sparse-checkout: |
             scripts
             tests
+            public/data
+            public/Tracks
           sparse-checkout-cone-mode: true
 
       - uses: actions/setup-python@v7
