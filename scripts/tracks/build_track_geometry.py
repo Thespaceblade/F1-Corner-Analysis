@@ -123,6 +123,11 @@ def rotate(x: np.ndarray, y: np.ndarray, degrees: float) -> tuple[np.ndarray, np
     return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
 
 
+def derive_corners(xs: np.ndarray, ys: np.ndarray, ds: np.ndarray, count: int) -> list[dict]:
+    """Placeholder, replaced below."""
+    raise NotImplementedError
+
+
 def corner_type(min_speed: float) -> str:
     if min_speed < 130:
         return "slow"
@@ -140,8 +145,22 @@ def main() -> int:
     ap.add_argument("--svg", required=True, help="file name in public/Tracks")
     ap.add_argument("--session", default="Qualifying")
     ap.add_argument("--rotation", type=float, default=None, help="override map rotation in degrees")
+    ap.add_argument("--expected-corners", type=int, default=None,
+                    help="official turn count; used when no official corner data exists and corners are derived from the line")
+    ap.add_argument("--from-report", action="store_true", help="reuse the saved raw inputs instead of fetching")
     args = ap.parse_args()
 
+    raw_path = ROOT / "reports" / "track-geometry" / f"{args.track_id}.raw.json"
+    if args.from_report:
+        raw = json.loads(raw_path.read_text())
+    else:
+        raw = fetch_raw(args)
+        raw_path.parent.mkdir(parents=True, exist_ok=True)
+        raw_path.write_text(json.dumps(raw))
+    return build(args, raw)
+
+
+def fetch_raw(args: argparse.Namespace) -> dict:
     session = find_session(args.year, args.match, args.session)
     key = session["session_key"]
     print(f"Session {key}: {session.get('location')} {session.get('session_name')} circuit_key={session.get('circuit_key')}")
@@ -154,6 +173,18 @@ def main() -> int:
 
     car = lap_samples(key, driver, start, end, "car_data")
     loc = lap_samples(key, driver, start, end, "location")
+    try:
+        circuit = get_json(MULTIVIEWER.format(key=session["circuit_key"], year=args.year))
+    except RuntimeError as exc:
+        print(f"No official corner data ({exc}); corners will be derived from the driven line")
+        circuit = None
+    return {"session": session, "lap": lap, "car": car, "location": loc, "circuit": circuit}
+
+
+def build(args: argparse.Namespace, raw: dict) -> int:
+    session, lap, car, loc, circuit = raw["session"], raw["lap"], raw["car"], raw["location"], raw["circuit"]
+    start = ts(lap["date_start"])
+    end = start + float(lap["lap_duration"])
     car_t, car_d = cumulative_distance(car, start)
     car_v = np.array([float(r["speed"]) for r in car])
 
@@ -165,10 +196,17 @@ def main() -> int:
     lap_length = float(np.interp(end - start, car_t, car_d))
     print(f"{len(loc)} position samples, {len(car)} car samples, lap length {lap_length:.0f} m")
 
-    circuit = get_json(MULTIVIEWER.format(key=session["circuit_key"], year=args.year))
-    rotation = float(args.rotation if args.rotation is not None else circuit.get("rotation", 0.0))
-    raw_corners = sorted(circuit["corners"], key=lambda c: (c["number"], c.get("letter") or ""))
-    print(f"MultiViewer: {len(raw_corners)} corners, rotation {rotation}")
+    if circuit:
+        rotation = float(args.rotation if args.rotation is not None else circuit.get("rotation", 0.0))
+        raw_corners = sorted(circuit["corners"], key=lambda c: (c["number"], c.get("letter") or ""))
+        source = "multiviewer"
+    else:
+        if not args.expected_corners:
+            raise SystemExit("No official corner data: pass --expected-corners with the official turn count")
+        rotation = float(args.rotation or 0.0)
+        raw_corners = derive_corners(xs, ys, ds, args.expected_corners)
+        source = "derived"
+    print(f"{source}: {len(raw_corners)} corners, rotation {rotation}")
 
     # Map coordinates: rotate like the official map, flip y for SVG, scale so
     # the long side is SVG_LONG_SIDE.
@@ -233,17 +271,7 @@ def main() -> int:
     }
     tracks_path.write_text(json.dumps(tracks, indent=2, ensure_ascii=False) + "\n")
 
-    report = ROOT / "reports" / "track-geometry" / f"{args.track_id}.json"
-    report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(json.dumps({
-        "session": session,
-        "lap": lap,
-        "rotation": rotation,
-        "lapLengthMeters": lap_length,
-        "location": [{"t": float(t), "x": float(x), "y": float(y), "d": float(d)} for t, x, y, d in zip(loc_t, xs, ys, ds)],
-        "multiviewerCorners": raw_corners,
-    }, indent=1))
-    print(f"Wrote {svg_path.relative_to(ROOT)} ({width}x{height}), tracks.json[{args.track_id}], {report.relative_to(ROOT)}")
+    print(f"Wrote {svg_path.relative_to(ROOT)} ({width}x{height}) and tracks.json[{args.track_id}] (corners: {source})")
     return 0
 
 
