@@ -1,0 +1,9 @@
+# Python lint settings for the data pipeline (run in CI, see .github/workflows/ci.yml).
+target-version = "py312"
+line-length = 160
+extend-exclude = ["scripts/legacy", "node_modules", ".next"]
+
+[lint]
+# Pyflakes (undefined names, unused imports and variables) plus syntax errors
+# and a few bug-prone patterns. Style is left alone.
+select = ["E4", "E7", "E9", "F", "B006", "B008", "B904"]

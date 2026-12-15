@@ -167,7 +167,7 @@ def process_session_corners(
         track_corners = None
 
     # Filter to valid laps only
-    valid_laps = laps_df[laps_df["IsAccurate"] == True].copy()
+    valid_laps = laps_df[laps_df["IsAccurate"].eq(True)].copy()
 
     if selected_drivers:
         valid_laps = valid_laps[valid_laps["Driver"].isin(selected_drivers)]
@@ -290,13 +290,11 @@ def process_session_corners(
                 continue
 
             # Calculate metrics
-            metrics_start = time.time()
             corner_metrics = calculate_corner_metrics(
                 telemetry_resampled,
                 detected,
                 lap_number,
             )
-            metrics_time = time.time() - metrics_start
 
             if not corner_metrics:
                 print(f"[process_session_corners] [{processed_count}/{total_laps_to_process}] {driver_code} lap {lap_number}: No metrics calculated", flush=True)
@@ -304,7 +302,6 @@ def process_session_corners(
                 continue
 
             # Match to track corners if available
-            match_start = time.time()
             # Prefer FastF1 CircuitInfo corners (official F1 data) over tracks.json
             if fastf1_corners:
                 # Use FastF1 corners for matching (more accurate distances)
@@ -321,7 +318,6 @@ def process_session_corners(
                     track_corners,
                     tolerance_meters=50.0,
                 )
-            match_time = time.time() - match_start
 
             # Store in dictionary
             if driver_code not in corners_by_driver:

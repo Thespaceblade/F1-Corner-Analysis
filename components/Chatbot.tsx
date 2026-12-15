@@ -250,26 +250,26 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 && (
               <div className="text-center text-[var(--subtext-clr)] text-sm py-8">
-                <p className="mb-2">👋 Hello! I'm your F1 corner analysis assistant.</p>
+                <p className="mb-2">👋 Hello! I&apos;m your F1 corner analysis assistant.</p>
                 <p className="mb-4">Try asking me:</p>
                 <div className="space-y-2 text-left">
                   <button
                     onClick={() => handleSuggestionClick("Who was fastest at corner 8 at Monaco 2025?")}
                     className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
                   >
-                    "Who was fastest at corner 8 at Monaco 2025?"
+                    &quot;Who was fastest at corner 8 at Monaco 2025?&quot;
                   </button>
                   <button
                     onClick={() => handleSuggestionClick("Compare VER and HAM at corner 3")}
                     className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
                   >
-                    "Compare VER and HAM at corner 3"
+                    &quot;Compare VER and HAM at corner 3&quot;
                   </button>
                   <button
                     onClick={() => handleSuggestionClick("Which corner is VER strongest at?")}
                     className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
                   >
-                    "Which corner is VER strongest at?"
+                    &quot;Which corner is VER strongest at?&quot;
                   </button>
                 </div>
               </div>
