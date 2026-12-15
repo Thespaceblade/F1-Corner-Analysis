@@ -10,6 +10,7 @@ incrementally without changing the public contract.
 
 from .config import PipelineConfig  # noqa: F401
 from .corners import (  # noqa: F401
+    assign_track_corners,
     calculate_corner_metrics,
     detect_corners,
     match_corners_to_track,

@@ -57,7 +57,7 @@ jobs:
             reports/track-geometry/
             scripts/tracks/corner_specs.json
       - name: Commit to branch
-        if: inputs.commit && github.ref_name != 'main'
+        if: always() && inputs.commit && github.ref_name != 'main'
         env:
           TRACK_ID: ${{ inputs.track_id }}
         run: |

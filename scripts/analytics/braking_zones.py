@@ -1,25 +1,20 @@
 """Driver corner speed and braking comparisons.
 
-The pipeline's corner detector splits one braking zone into many short
-contiguous segments, and the segment count varies from lap to lap, so its
-``cornerNumber`` does not line up across drivers. Here the segments of one lap
-are merged back into braking zones, and zones are matched across drivers by
-where they sit on the lap. Each driver is measured on their fastest valid
-qualifying lap.
+The pipeline gives one corner record per official corner of the track
+(``cornerNumber`` follows the circuit's turn numbers), so corners line up across
+drivers by number. Only corners with real braking are compared: a flat-out kink
+has no braking distance to speak of. Each driver is measured on their fastest
+valid qualifying lap.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-# Segments closer than this (metres) belong to the same braking zone.
-MERGE_GAP_M = 24.0
-# Zones from different drivers whose end points are within this distance are the same corner.
-MATCH_GAP_M = 120.0
-# A zone must be found on at least this share of drivers' laps to be kept.
-MIN_COVERAGE = 0.6
-# Ignore "zones" that lose less speed than this (km/h): lifts, not braking.
+# Ignore corners where the field loses less speed than this (km/h): lifts, not braking.
 MIN_SPEED_DROP = 12.0
+# A corner must be measured on at least this share of drivers' laps to be kept.
+MIN_COVERAGE = 0.6
 
 SPEED_CLASSES = [(0, 120, "slow"), (120, 200, "medium"), (200, 1000, "fast")]
 
@@ -42,73 +37,49 @@ def fastest_laps(laps: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
     return valid.loc[idx, ["driver", "team", "lapNumber", "lapTimeSeconds"]].reset_index(drop=True)
 
 
-def merge_segments(lap_corners: pd.DataFrame) -> pd.DataFrame:
-    """Merge one lap's contiguous corner segments into braking zones."""
-    seg = lap_corners.dropna(subset=["entryDistance", "exitDistance"]).sort_values("entryDistance")
-    zones = []
-    current = None
-    for row in seg.itertuples():
-        if current is not None and row.entryDistance - current["end"] <= MERGE_GAP_M:
-            current["end"] = row.exitDistance
-            current["minSpeed"] = min(current["minSpeed"], row.minSpeed)
-            current["time"] += row.cornerTime or 0.0
-            current["exitSpeed"] = row.exitSpeed
-            continue
-        if current is not None:
-            zones.append(current)
-        current = {
-            "start": row.entryDistance,
-            "end": row.exitDistance,
-            "entrySpeed": row.entrySpeed,
-            "minSpeed": row.minSpeed,
-            "exitSpeed": row.exitSpeed,
-            "time": row.cornerTime or 0.0,
-        }
-    if current is not None:
-        zones.append(current)
-    out = pd.DataFrame(zones, columns=["start", "end", "entrySpeed", "minSpeed", "exitSpeed", "time"])
+def lap_corners(lap_corners: pd.DataFrame) -> pd.DataFrame:
+    """One lap's corner records as zones: braking point to apex, keyed by corner number."""
+    seg = lap_corners.dropna(subset=["cornerNumber", "entryDistance", "apexDistance"])
+    seg = seg.sort_values("apexDistance").drop_duplicates("cornerNumber")
+    out = pd.DataFrame({
+        "zone": seg["cornerNumber"].astype(int),
+        "start": seg["entryDistance"],
+        "end": seg["apexDistance"],
+        "entrySpeed": seg["entrySpeed"],
+        "minSpeed": seg["minSpeed"],
+        "exitSpeed": seg["exitSpeed"],
+        "time": seg["cornerTime"].fillna(0.0) if "cornerTime" in seg else 0.0,
+    })
     out["brakingDistance"] = out["end"] - out["start"]
     out["speedDrop"] = out["entrySpeed"] - out["minSpeed"]
-    return out[out["speedDrop"] >= MIN_SPEED_DROP].reset_index(drop=True)
-
-
-def match_zones(driver_zones: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Give zones from different drivers a shared ``zone`` id by position on the lap."""
-    rows = [z.assign(driver=d) for d, z in driver_zones.items() if not z.empty]
-    if not rows:
-        return pd.DataFrame()
-    allz = pd.concat(rows, ignore_index=True).sort_values("end").reset_index(drop=True)
-    cluster = (allz["end"].diff() > MATCH_GAP_M).cumsum()
-    allz["cluster"] = cluster
-    n_drivers = allz["driver"].nunique()
-    coverage = allz.groupby("cluster")["driver"].nunique() / n_drivers
-    keep = coverage[coverage >= MIN_COVERAGE].index
-    allz = allz[allz["cluster"].isin(keep)]
-    # If a driver has two zones in one cluster, keep the one with the lower minimum speed.
-    allz = allz.sort_values("minSpeed").drop_duplicates(["cluster", "driver"]).sort_values(["cluster", "driver"])
-    order = {c: i + 1 for i, c in enumerate(sorted(allz["cluster"].unique()))}
-    allz["zone"] = allz["cluster"].map(order)
-    return allz.drop(columns="cluster").reset_index(drop=True)
+    return out.reset_index(drop=True)
 
 
 def session_zones(laps: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
-    """Per-driver metrics for every matched braking zone of a qualifying session."""
+    """Per-driver metrics for every braking corner of a qualifying session."""
     best = fastest_laps(laps, corners)
     if best.empty:
         return pd.DataFrame()
-    per_driver = {}
+    frames = []
     for row in best.itertuples():
         lap = corners[(corners["driver"] == row.driver) & (corners["lapNumber"] == row.lapNumber)]
-        per_driver[row.driver] = merge_segments(lap)
-    zones = match_zones(per_driver)
+        frames.append(lap_corners(lap).assign(driver=row.driver))
+    zones = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     if zones.empty:
         return zones
+    n_drivers = len(best)
+    stats = zones.groupby("zone").agg(coverage=("driver", "nunique"), fieldDrop=("speedDrop", "median"))
+    keep = stats[(stats["coverage"] / n_drivers >= MIN_COVERAGE) & (stats["fieldDrop"] >= MIN_SPEED_DROP)].index
+    zones = zones[zones["zone"].isin(keep)]
+    if zones.empty:
+        return zones.reset_index(drop=True)
     zones = zones.merge(best[["driver", "team", "lapTimeSeconds"]], on="driver", how="left")
     ref = zones.groupby("zone").agg(fieldMinSpeed=("minSpeed", "median"), fieldBraking=("brakingDistance", "median"),
                                     zoneDistance=("end", "median"))
     zones = zones.join(ref, on="zone")
-    # A zone the merge split in two shows up as an implausibly short braking
-    # distance. Keep its speeds, drop its braking distance.
+    # A lap whose braking point was cut short (a lift before the real braking,
+    # say) shows up as an implausible braking distance. Keep its speeds, drop
+    # its braking distance.
     ratio = zones["brakingDistance"] / zones["fieldBraking"]
     zones.loc[(ratio < 0.5) | (ratio > 2.0), "brakingDistance"] = np.nan
     zones["speedClass"] = zones["fieldMinSpeed"].map(speed_class)
@@ -122,7 +93,7 @@ def session_zones(laps: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
     zones = zones.join(pair, on=["zone", "driver"])
     zones["minSpeedVsMate"] = zones["minSpeed"] - zones["mateMinSpeed"]
     zones["brakingVsMate"] = zones["brakingDistance"] - zones["mateBraking"]
-    return zones
+    return zones.sort_values(["zone", "driver"]).reset_index(drop=True)
 
 
 def driver_profiles(all_zones: pd.DataFrame) -> pd.DataFrame:

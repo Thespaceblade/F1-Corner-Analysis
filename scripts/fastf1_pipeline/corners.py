@@ -116,285 +116,187 @@ def detect_corners(
     use_throttle_brake: bool = False,
 ) -> List[Dict[str, int]]:
     """
-    Detect corners from speed/distance telemetry using speed drop heuristic.
-    Optionally uses throttle/brake signals to detect fast corners.
+    Find braking zones in one lap's speed trace.
 
-    Algorithm:
-    - Primary: A corner begins when speed starts a sustained drop larger than min_drop_kmh
-    - The apex is the local minimum after the drop
-    - Corner ends when speed recovers by min_recovery_kmh or trend reverses
-    - Secondary (if use_throttle_brake): Detect corners from throttle lifts or brake applications
-      even when speed drop is minimal (for fast corners)
+    The trace is walked once, alternating between looking for a speed peak and
+    looking for a speed valley (a zigzag with two thresholds):
 
-    Args:
-        speed_series: Series of speed values in km/h
-        distance_series: Series of distance values in meters
-        min_drop_kmh: Minimum speed drop to detect corner start (default: 18.0)
-        min_recovery_kmh: Minimum speed recovery to detect corner end (default: 10.0)
-        min_len_pts: Minimum number of points for valid corner (default: 4)
-        throttle_series: Optional series of throttle values (0-100%)
-        brake_series: Optional series of brake values (0-100%)
-        use_throttle_brake: If True, use throttle/brake signals for fast corner detection
+    - a peak is confirmed once speed falls ``min_drop_kmh`` below it, so a lift
+      that costs less than that is not a corner;
+    - a valley is confirmed once speed climbs ``min_recovery_kmh`` above it, so
+      a brief easing of the brakes inside one braking zone does not split it.
+      Two dips with less recovery than that between them are one zone, and the
+      lower of the two is the apex.
+
+    Each zone runs from the peak where braking starts (``start_idx``) through the
+    true speed minimum (``apex_idx``) to the point where the car has regained
+    half the speed it lost (``end_idx``), or the next zone's braking point if
+    that comes first.
+
+    Fast corners taken without a real speed drop are not braking zones and are
+    not returned here; ``assign_track_corners`` measures them from the track's
+    corner list instead.
+
+    ``throttle_series``, ``brake_series`` and ``use_throttle_brake`` are accepted
+    for backward compatibility and ignored.
 
     Returns:
-        List of dicts with start_idx, apex_idx, end_idx
+        List of dicts with start_idx, apex_idx, end_idx, ordered along the lap.
     """
     if np is None or pd is None:
         return []
 
-    sp = np.asarray(speed_series)
+    sp = np.asarray(speed_series, dtype=float)
     n = len(sp)
-
     if n < min_len_pts:
         return []
 
-    corners = []
-    i = 1
+    zones: List[tuple[int, int]] = []  # (peak_idx, valley_idx)
+    seeking_valley = False
+    peak = 0
+    valley = 0
+    for i in range(1, n):
+        v = sp[i]
+        if not seeking_valley:
+            if v >= sp[peak]:
+                peak = i
+            elif sp[peak] - v >= min_drop_kmh:
+                seeking_valley = True
+                valley = i
+        else:
+            if v < sp[valley]:
+                valley = i
+            elif v - sp[valley] >= min_recovery_kmh:
+                zones.append((peak, valley))
+                seeking_valley = False
+                peak = i
 
-    # Primary detection: speed-based corners (optimized)
-    # Use vectorized operations where possible for better performance
-    i = 1
-    while i < n - 2:
-        # Quick check: skip if speed is increasing (not braking)
-        if sp[i - 1] - sp[i] < 0.5:
-            i += 1
+    corners: List[Dict[str, int]] = []
+    for k, (start, apex) in enumerate(zones):
+        # Middle of a flat bottom, not its first sample.
+        flat = apex
+        while flat + 1 < n and sp[flat + 1] == sp[apex]:
+            flat += 1
+        apex = (apex + flat) // 2
+        limit = zones[k + 1][0] if k + 1 < len(zones) else n - 1
+        target = sp[apex] + max(min_recovery_kmh, 0.5 * (sp[start] - sp[apex]))
+        after = np.nonzero(sp[apex:limit + 1] >= target)[0]
+        end = apex + int(after[0]) if after.size else limit
+        if end - start >= min_len_pts and start < apex < end:
+            corners.append({"start_idx": int(start), "apex_idx": int(apex), "end_idx": int(end)})
+    return corners
+
+
+def official_corner_windows(
+    track_corners: List[Dict[str, Any]] | None,
+    half_width_m: float = 30.0,
+) -> List[Dict[str, Any]]:
+    """
+    Normalise a track's corner list to ``{number, type, min, max}`` distance
+    windows. Accepts tracks.json entries (``expectedDistanceRange``) and FastF1
+    CircuitInfo entries (a single ``distance``, widened by ``half_width_m``).
+    """
+    out = []
+    for c in track_corners or []:
+        if "expectedDistanceRange" in c:
+            lo = float(c["expectedDistanceRange"]["min"])
+            hi = float(c["expectedDistanceRange"]["max"])
+        elif c.get("distance") is not None:
+            lo = float(c["distance"]) - half_width_m
+            hi = float(c["distance"]) + half_width_m
+        else:
             continue
+        out.append({"number": int(c["number"]), "type": c.get("type", "medium"), "min": lo, "max": hi})
+    out.sort(key=lambda c: (c["min"] + c["max"]) / 2)
+    return out
 
-        # Find braking window (speed drop)
-        j = i
-        drop = 0.0
-        # Limit search window to prevent excessive iteration
-        max_search = min(i + 100, n - 1)
-        while j < max_search and sp[j] > sp[j + 1]:  # Descending
-            drop += sp[j] - sp[j + 1]
-            j += 1
-            # Early exit if we've found enough drop
-            if drop >= min_drop_kmh:
-                break
 
-        if drop >= min_drop_kmh:
-            # j is at the apex index approx
-            apex_idx = j
+def assign_track_corners(
+    telemetry: pd.DataFrame,
+    zones: List[Dict[str, int]],
+    track_corners: List[Dict[str, Any]],
+    lap_number: int,
+) -> List[Dict[str, Any]]:
+    """
+    One corner record per official corner of the track, in the same shape as
+    ``calculate_corner_metrics`` plus ``cornerNumber`` and ``cornerType``.
 
-            # Find recovery (limit search window)
-            k = apex_idx
-            recover = 0.0
-            max_recovery_search = min(apex_idx + 100, n - 1)
-            while k < max_recovery_search and recover < min_recovery_kmh:
-                if k + 1 >= n:
-                    break
-                if sp[k + 1] - sp[k] < -0.2:  # Speed dropping again, stop
-                    break
-                recover += max(0.0, sp[k + 1] - sp[k])
-                k += 1
+    The apex is the slowest point inside the corner's distance window. When that
+    apex sits in a braking zone from ``detect_corners``, entry and exit follow the
+    zone (braking point and recovery point); when the zone covers several
+    official corners, such as a chicane, the boundary between two of them is the
+    fastest point between their apexes. A corner taken without braking is
+    measured across its window. Braking zones that match no official corner are
+    dropped, so a lap never has more corners than the track.
+    """
+    windows = official_corner_windows(track_corners)
+    if pd is None or telemetry is None or telemetry.empty or not windows:
+        return []
 
-            start_idx = max(i - 1, 0)
-            end_idx = min(k + 1, n - 1)
+    dist = telemetry["Distance"].to_numpy(dtype=float)
+    sp = telemetry["Speed"].to_numpy(dtype=float)
+    n = len(dist)
 
-            if end_idx - start_idx >= min_len_pts:
-                corners.append({
-                    "start_idx": int(start_idx),
-                    "apex_idx": int(apex_idx),
-                    "end_idx": int(end_idx),
-                })
+    # Windows of neighbouring corners overlap in tight complexes, so each apex
+    # is searched only after the previous one: corners stay in lap order and
+    # two corners never share an apex.
+    apexes = []
+    last_apex = -1
+    for w in windows:
+        idx = np.nonzero((dist >= w["min"]) & (dist <= w["max"]))[0]
+        idx = idx[idx > last_apex]
+        if idx.size == 0:
+            apexes.append(None)
+            continue
+        apex = int(idx[np.argmin(sp[idx])])
+        apexes.append((int(idx[0]), apex, int(idx[-1])))
+        last_apex = apex
 
-            i = end_idx + 1
+    def zone_of(i: int) -> Dict[str, int] | None:
+        for z in zones:
+            if z["start_idx"] <= i <= z["end_idx"]:
+                return z
+        return None
+
+    triples = []
+    for k, found in enumerate(apexes):
+        if found is None:
+            triples.append(None)
+            continue
+        w_lo, apex, w_hi = found
+        zone = zone_of(apex)
+        if zone is None:
+            start, end = w_lo, w_hi
         else:
-            i = j + 1
+            start, end = zone["start_idx"], zone["end_idx"]
+        prev = next((a for a in reversed(apexes[:k]) if a is not None), None)
+        nxt = next((a for a in apexes[k + 1:] if a is not None), None)
+        if prev is not None and start < prev[1] < apex:
+            start = prev[1] + int(np.argmax(sp[prev[1]:apex + 1]))
+        if nxt is not None and apex < nxt[1] < end:
+            end = apex + int(np.argmax(sp[apex:nxt[1] + 1]))
+        start = min(start, apex)
+        end = max(end, apex)
+        if start == apex:
+            start = max(0, apex - 1)
+        if end == apex:
+            end = min(n - 1, apex + 1)
+        triples.append({"start_idx": start, "apex_idx": apex, "end_idx": end})
 
-    # Secondary detection: speed gradient-based corners (fast corners)
-    # Look for local minima in speed gradient, even when overall speed is increasing
-    # This catches fast corners that don't have significant speed drops
-    if use_throttle_brake:
-        # Calculate speed gradient (rate of change)
-        speed_gradient = np.gradient(sp)
-        speed_gradient_smooth = np.convolve(speed_gradient, np.ones(5)/5, mode='same')
-        
-        # Find local minima in speed gradient (points where acceleration decreases)
-        # These indicate corners even if speed is still increasing
-        i = 10
-        while i < n - 10:
-            # Check if this is a local minimum in speed gradient
-            is_local_min = True
-            for offset in [-5, -3, -1, 1, 3, 5]:
-                if i + offset < n and speed_gradient_smooth[i] >= speed_gradient_smooth[i + offset]:
-                    is_local_min = False
-                    break
-            
-            # Also check for actual speed local minima (even very shallow ones)
-            speed_is_local_min = True
-            for offset in [-3, -2, -1, 1, 2, 3]:
-                if 0 <= i + offset < n and sp[i] > sp[i + offset]:
-                    speed_is_local_min = False
-                    break
-            
-            # Detect corner if gradient minimum OR speed minimum (even shallow)
-            if is_local_min or speed_is_local_min:
-                # Find the actual speed minimum in this region (apex)
-                apex_idx = i
-                min_speed = sp[i]
-                search_start = max(0, i - 10)
-                search_end = min(n - 1, i + 15)
-                for j in range(search_start, search_end):
-                    if sp[j] < min_speed:
-                        min_speed = sp[j]
-                        apex_idx = j
-                
-                # Find start (look backward for speed peak or gradient change)
-                start_idx = apex_idx
-                for j in range(apex_idx, max(0, apex_idx - 25), -1):
-                    if j > 0 and sp[j] > sp[j-1]:
-                        start_idx = j
-                        break
-                start_idx = max(0, start_idx - 3)
-                
-                # Find end (look forward for speed recovery)
-                end_idx = apex_idx
-                for j in range(apex_idx, min(n - 1, apex_idx + 25)):
-                    if j < n - 1 and sp[j] < sp[j+1]:
-                        end_idx = j
-                        break
-                end_idx = min(n - 1, end_idx + 3)
-                
-                # Only add if:
-                # 1. Corner is at least min_len_pts long
-                # 2. Doesn't overlap with existing corners
-                # 3. Has some speed variation (even if small, > 1 km/h difference)
-                speed_variation = sp[start_idx] - sp[apex_idx] if start_idx < apex_idx else sp[apex_idx] - sp[end_idx]
-                
-                if end_idx - start_idx >= min_len_pts and speed_variation > 1.0:
-                    overlaps = False
-                    for existing in corners:
-                        existing_start = existing["start_idx"]
-                        existing_end = existing["end_idx"]
-                        if not (end_idx < existing_start - 30 or start_idx > existing_end + 30):
-                            overlaps = True
-                            break
-                    
-                    if not overlaps:
-                        corners.append({
-                            "start_idx": int(start_idx),
-                            "apex_idx": int(apex_idx),
-                            "end_idx": int(end_idx),
-                        })
-                
-                i = end_idx + 5
-            else:
-                i += 1
-    
-    # Also use brake signals if available
-    if use_throttle_brake and brake_series is not None:
-        brake = np.asarray(brake_series)
-        
-        # Detect corners from brake applications (even minimal braking)
-        i = 5
-        while i < n - 5:
-            # Check for any brake application
-            brake_window = brake[max(0, i-5):min(n, i+5)]
-            max_brake = np.max(brake_window)
-            
-            if max_brake > 1.0:  # Any braking at all
-                # Find the braking peak (corner entry)
-                brake_peak_idx = i
-                for j in range(i, min(i + 15, n - 1)):
-                    if brake[j] > brake[brake_peak_idx]:
-                        brake_peak_idx = j
-                
-                # Find apex (speed minimum near brake application)
-                apex_idx = brake_peak_idx
-                min_speed = sp[brake_peak_idx]
-                for j in range(brake_peak_idx, min(brake_peak_idx + 25, n - 1)):
-                    if sp[j] < min_speed:
-                        min_speed = sp[j]
-                        apex_idx = j
-                
-                # Find start and end
-                start_idx = max(0, brake_peak_idx - 10)
-                end_idx = min(n - 1, apex_idx + 20)
-                
-                # Check for overlaps
-                overlaps = False
-                for existing in corners:
-                    existing_start = existing["start_idx"]
-                    existing_end = existing["end_idx"]
-                    if not (end_idx < existing_start - 50 or start_idx > existing_end + 50):
-                        overlaps = True
-                        break
-                
-                if not overlaps and end_idx - start_idx >= min_len_pts:
-                    corners.append({
-                        "start_idx": int(start_idx),
-                        "apex_idx": int(apex_idx),
-                        "end_idx": int(end_idx),
-                    })
-                
-                i = end_idx + 1
-            else:
-                i += 1
-    
-    # Sort corners by apex distance and remove any that are too close together
-    corners.sort(key=lambda c: c["apex_idx"])
-    filtered_corners = []
-    for corner in corners:
-        if not filtered_corners:
-            filtered_corners.append(corner)
-        else:
-            last_apex = filtered_corners[-1]["apex_idx"]
-            apex_distance_diff = abs(corner["apex_idx"] - last_apex)
-            
-            # Calculate actual distance difference if distance series is available
-            # This allows for adaptive spacing based on actual track distance
-            distance_diff_meters = None
-            try:
-                if len(distance_series) > max(corner["apex_idx"], last_apex):
-                    # Convert to array if it's a Series for indexing
-                    if hasattr(distance_series, 'iloc'):
-                        dist1 = float(distance_series.iloc[last_apex])
-                        dist2 = float(distance_series.iloc[corner["apex_idx"]])
-                    else:
-                        dist1 = float(distance_series[last_apex])
-                        dist2 = float(distance_series[corner["apex_idx"]])
-                    distance_diff_meters = abs(dist2 - dist1)
-            except (IndexError, ValueError, TypeError):
-                pass
-            
-            # Minimum spacing: 
-            # - 10 points (20m) for general corners
-            # - 5 points (10m) if distance difference is < 100m (for corner clusters)
-            # This allows closely-spaced corners like corners 11-14 to be detected
-            min_spacing_points = 10  # Default: 20m
-            if distance_diff_meters is not None and distance_diff_meters < 100:
-                # For corners within 100m of each other, use smaller spacing
-                min_spacing_points = 5  # 10m spacing
-            
-            if apex_distance_diff >= min_spacing_points:
-                filtered_corners.append(corner)
-            # If corners are very close but have significant speed differences, 
-            # they might be distinct corners - keep the one with larger speed drop
-            elif apex_distance_diff >= 3:  # At least 6m apart
-                # Check if this corner has a significantly different speed profile
-                # Compare speed drops between the two corners
-                last_corner_speed_drop = 0
-                current_corner_speed_drop = 0
-                
-                if last_apex < len(sp) - 1 and last_apex > 0:
-                    last_start_idx = filtered_corners[-1].get("start_idx", last_apex - 5)
-                    last_start_idx = max(0, min(last_start_idx, last_apex))
-                    if last_start_idx < len(sp):
-                        last_corner_speed_drop = sp[last_start_idx] - sp[last_apex]
-                
-                if corner["apex_idx"] < len(sp) - 1 and corner["apex_idx"] > 0:
-                    current_start_idx = corner.get("start_idx", corner["apex_idx"] - 5)
-                    current_start_idx = max(0, min(current_start_idx, corner["apex_idx"]))
-                    if current_start_idx < len(sp):
-                        current_corner_speed_drop = sp[current_start_idx] - sp[corner["apex_idx"]]
-                
-                # If current corner has significantly different speed drop (>5 km/h difference),
-                # keep it as a distinct corner
-                if abs(current_corner_speed_drop - last_corner_speed_drop) > 5.0:
-                    filtered_corners.append(corner)
-    
-    return filtered_corners
+    out = []
+    for w, tri in zip(windows, triples):
+        if tri is None:
+            continue
+        m = calculate_corner_metrics(telemetry, [tri], lap_number)
+        if not m:
+            continue
+        rec = m[0]
+        rec["detectedCornerIndex"] = w["number"]
+        rec["cornerNumber"] = w["number"]
+        rec["cornerType"] = w["type"]
+        out.append(rec)
+    out.sort(key=lambda r: r["cornerNumber"])
+    return out
 
 
 def calculate_corner_metrics(

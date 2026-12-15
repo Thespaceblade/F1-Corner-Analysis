@@ -8,9 +8,9 @@ from typing import Any, Dict, Iterable, List, Sequence, Set
 
 from .config import PipelineConfig
 from .corners import (
+    assign_track_corners,
     calculate_corner_metrics,
     detect_corners,
-    match_corners_to_track,
     resample_to_common_distance,
 )
 from .fetch import FetchResult
@@ -305,16 +305,13 @@ def process_session_corners(
                 sys.stdout.flush()
                 continue
 
-            # Detect corners - using basic speed-based detection (advanced disabled for performance)
+            # Braking zones: where speed drops at least 10 km/h and recovers 8.
             detect_start = time.time()
             detected = detect_corners(
                 telemetry_resampled["Speed"],
                 telemetry_resampled["Distance"],
-                min_drop_kmh=10.0,  # Reduced from default 18.0 to catch fast corners
-                min_recovery_kmh=8.0,  # Reduced from default 10.0
-                throttle_series=None,  # Disabled for performance
-                brake_series=None,  # Disabled for performance
-                use_throttle_brake=False,  # DISABLED - advanced detection is too slow
+                min_drop_kmh=10.0,
+                min_recovery_kmh=8.0,
             )
             detect_time = time.time() - detect_start
             
@@ -322,41 +319,33 @@ def process_session_corners(
                 print(f"[process_session_corners] [{processed_count}/{total_laps_to_process}] {driver_code} lap {lap_number}: Detection in {detect_time:.2f}s ({len(detected)} corners)", flush=True)
                 sys.stdout.flush()
 
-            if not detected:
+            if not detected and not (fastf1_corners or track_corners):
                 print(f"[process_session_corners] [{processed_count}/{total_laps_to_process}] {driver_code} lap {lap_number}: No corners detected (detect: {detect_time:.2f}s)", flush=True)
                 sys.stdout.flush()
                 continue
 
-            # Calculate metrics
-            corner_metrics = calculate_corner_metrics(
-                telemetry_resampled,
-                detected,
-                lap_number,
-            )
+            # One record per official corner when the track's corners are known
+            # (FastF1 CircuitInfo first, tracks.json otherwise); braking zones
+            # that match no official corner are dropped. Without a corner list,
+            # fall back to the braking zones numbered in lap order.
+            lap_length = float(telemetry["Distance"].max()) if "Distance" in telemetry else None
+            official = fastf1_corners or scale_track_corners(track_corners, track_length, lap_length)
+            if official:
+                corner_metrics = assign_track_corners(telemetry_resampled, detected, official, lap_number)
+                if fastf1_corners and track_corners:
+                    types = {c.get("number"): c.get("type", "medium") for c in track_corners}
+                    for m in corner_metrics:
+                        m["cornerType"] = types.get(m["cornerNumber"], m["cornerType"])
+            else:
+                corner_metrics = [
+                    {**m, "cornerNumber": m["detectedCornerIndex"], "cornerType": "unknown"}
+                    for m in calculate_corner_metrics(telemetry_resampled, detected, lap_number)
+                ]
 
             if not corner_metrics:
                 print(f"[process_session_corners] [{processed_count}/{total_laps_to_process}] {driver_code} lap {lap_number}: No metrics calculated", flush=True)
                 sys.stdout.flush()
                 continue
-
-            # Match to track corners if available
-            # Prefer FastF1 CircuitInfo corners (official F1 data) over tracks.json
-            if fastf1_corners:
-                # Use FastF1 corners for matching (more accurate distances)
-                corner_metrics = match_corners_to_track(
-                    corner_metrics,
-                    fastf1_corners,
-                    tolerance_meters=50.0,
-                    track_corners_for_types=track_corners,  # Use tracks.json for corner types
-                )
-            elif track_corners:
-                # Fall back to tracks.json if FastF1 corners not available
-                lap_length = float(telemetry["Distance"].max()) if "Distance" in telemetry else None
-                corner_metrics = match_corners_to_track(
-                    corner_metrics,
-                    scale_track_corners(track_corners, track_length, lap_length),
-                    tolerance_meters=50.0,
-                )
 
             # Store in dictionary
             if driver_code not in corners_by_driver:
