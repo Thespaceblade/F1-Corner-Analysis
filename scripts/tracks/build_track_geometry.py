@@ -123,9 +123,43 @@ def rotate(x: np.ndarray, y: np.ndarray, degrees: float) -> tuple[np.ndarray, np
     return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
 
 
-def derive_corners(xs: np.ndarray, ys: np.ndarray, ds: np.ndarray, count: int) -> list[dict]:
-    """Placeholder, replaced below."""
-    raise NotImplementedError
+SPECS = Path(__file__).with_name("corner_specs.json")
+
+
+def heading_change(xs: np.ndarray, ys: np.ndarray, ds: np.ndarray, step: float = 2.0, half_window: float = 15.0):
+    """Resample the line every `step` m and return (distance, x, y, heading change over +-half_window m)."""
+    seg = np.hypot(np.diff(xs), np.diff(ys))
+    geo = np.concatenate([[0.0], np.cumsum(seg)])
+    s = np.arange(0.0, geo[-1], step * geo[-1] / max(ds[-1], 1.0))
+    X, Y, D = np.interp(s, geo, xs), np.interp(s, geo, ys), np.interp(s, geo, ds)
+    theta = np.unwrap(np.arctan2(np.gradient(Y), np.gradient(X)))
+    w = int(half_window / step)
+    idx = np.arange(len(s))
+    k = theta[np.minimum(idx + w, len(s) - 1)] - theta[np.maximum(idx - w, 0)]
+    return D, X, Y, k
+
+
+def corners_from_spec(track_id: str, xs: np.ndarray, ys: np.ndarray, ds: np.ndarray) -> list[dict]:
+    """
+    Corners read off the circuit's official map. Each spec entry gives the
+    official number and roughly where on the lap it is; unless snap is false
+    the position moves to the sharpest point of the driven line, turning the
+    same way, within 25 m.
+    """
+    specs = json.loads(SPECS.read_text()).get(track_id)
+    if not specs:
+        raise SystemExit(f"No official corner data and no entry for {track_id} in {SPECS.name}")
+    D, X, Y, k = heading_change(xs, ys, ds)
+    out = []
+    for spec in specs["corners"]:
+        at = float(spec["at"])
+        i = int(np.argmin(np.abs(D - at)))
+        if spec.get("snap", True):
+            window = np.where(np.abs(D - at) <= 25)[0]
+            sign = np.sign(k[i]) or 1.0
+            i = int(window[np.argmax(k[window] * sign)])
+        out.append({"number": spec["number"], "distance": float(D[i]), "trackPosition": {"x": float(X[i]), "y": float(Y[i])}})
+    return out
 
 
 def corner_type(min_speed: float) -> str:
@@ -145,8 +179,6 @@ def main() -> int:
     ap.add_argument("--svg", required=True, help="file name in public/Tracks")
     ap.add_argument("--session", default="Qualifying")
     ap.add_argument("--rotation", type=float, default=None, help="override map rotation in degrees")
-    ap.add_argument("--expected-corners", type=int, default=None,
-                    help="official turn count; used when no official corner data exists and corners are derived from the line")
     ap.add_argument("--from-report", action="store_true", help="reuse the saved raw inputs instead of fetching")
     args = ap.parse_args()
 
@@ -176,7 +208,7 @@ def fetch_raw(args: argparse.Namespace) -> dict:
     try:
         circuit = get_json(MULTIVIEWER.format(key=session["circuit_key"], year=args.year))
     except RuntimeError as exc:
-        print(f"No official corner data ({exc}); corners will be derived from the driven line")
+        print(f"No official corner data ({exc}); using corner_specs.json")
         circuit = None
     return {"session": session, "lap": lap, "car": car, "location": loc, "circuit": circuit}
 
@@ -201,11 +233,10 @@ def build(args: argparse.Namespace, raw: dict) -> int:
         raw_corners = sorted(circuit["corners"], key=lambda c: (c["number"], c.get("letter") or ""))
         source = "multiviewer"
     else:
-        if not args.expected_corners:
-            raise SystemExit("No official corner data: pass --expected-corners with the official turn count")
-        rotation = float(args.rotation or 0.0)
-        raw_corners = derive_corners(xs, ys, ds, args.expected_corners)
-        source = "derived"
+        spec_rotation = json.loads(SPECS.read_text()).get(args.track_id, {}).get("rotation", 0.0)
+        rotation = float(args.rotation if args.rotation is not None else spec_rotation)
+        raw_corners = corners_from_spec(args.track_id, xs, ys, ds)
+        source = "official map (corner_specs.json)"
     print(f"{source}: {len(raw_corners)} corners, rotation {rotation}")
 
     # Map coordinates: rotate like the official map, flip y for SVG, scale so
@@ -238,8 +269,8 @@ def build(args: argparse.Namespace, raw: dict) -> int:
     corners = []
     for i, c in enumerate(raw_corners, start=1):
         px, py = float(c["trackPosition"]["x"]), float(c["trackPosition"]["y"])
-        dist, _ = project(px, py, xs, ys, ds)
-        window = (car_d >= dist - 60) & (car_d <= dist + 60)
+        dist = c["distance"] if "distance" in c else project(px, py, xs, ys, ds)[0]
+        window = (car_d >= dist - 30) & (car_d <= dist + 30)
         min_speed = float(car_v[window].min()) if window.any() else float("nan")
         cx, cy = to_svg(np.array([px]), np.array([py]))
         corners.append({

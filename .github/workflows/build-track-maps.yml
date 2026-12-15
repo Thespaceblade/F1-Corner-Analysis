@@ -35,8 +35,8 @@ jobs:
         if: github.event_name == 'push'
         run: |
           python -m scripts.tracks.build_track_geometry --year 2026 --match madrid,madring \
-            --track-id madrid --name "Spanish Grand Prix" --svg madrid.svg --from-report || true
-          python -u -m scripts.tracks.build_track_geometry --year 2026 --match sepang,kuala lumpur,malaysia \
+            --track-id madrid --name "Spanish Grand Prix" --svg madrid.svg --from-report
+          python -u -m scripts.tracks.build_track_geometry --year 2026 --match "sepang,kuala lumpur,malaysia" \
             --track-id sepang --name "Bahrain Grand Prix (Sepang)" --svg sepang.svg || true
       - name: Commit raw inputs (temporary)
         if: github.event_name == 'push'

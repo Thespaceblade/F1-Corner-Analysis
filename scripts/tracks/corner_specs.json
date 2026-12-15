@@ -1,0 +1,98 @@
+{
+  "madrid": {
+    "source": "Official Madring circuit map (madring.com/en/circuit), turns 1-22. The map also marks 5A and 20A; F1 counts 22 turns, so those sub-corners are left out and fold into 5 and 20.",
+    "rotation": -90,
+    "corners": [
+      {
+        "number": 1,
+        "at": 413
+      },
+      {
+        "number": 2,
+        "at": 477
+      },
+      {
+        "number": 3,
+        "at": 600
+      },
+      {
+        "number": 4,
+        "at": 1388,
+        "snap": false
+      },
+      {
+        "number": 5,
+        "at": 1504
+      },
+      {
+        "number": 6,
+        "at": 1575
+      },
+      {
+        "number": 7,
+        "at": 1841
+      },
+      {
+        "number": 8,
+        "at": 1880
+      },
+      {
+        "number": 9,
+        "at": 1936
+      },
+      {
+        "number": 10,
+        "at": 2205
+      },
+      {
+        "number": 11,
+        "at": 2330
+      },
+      {
+        "number": 12,
+        "at": 2680,
+        "snap": false
+      },
+      {
+        "number": 13,
+        "at": 3250
+      },
+      {
+        "number": 14,
+        "at": 3433
+      },
+      {
+        "number": 15,
+        "at": 3600
+      },
+      {
+        "number": 16,
+        "at": 3727
+      },
+      {
+        "number": 17,
+        "at": 3934
+      },
+      {
+        "number": 18,
+        "at": 4176
+      },
+      {
+        "number": 19,
+        "at": 4354
+      },
+      {
+        "number": 20,
+        "at": 4702
+      },
+      {
+        "number": 21,
+        "at": 4856
+      },
+      {
+        "number": 22,
+        "at": 5157
+      }
+    ]
+  }
+}

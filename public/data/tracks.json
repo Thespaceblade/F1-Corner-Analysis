@@ -4554,6 +4554,234 @@
           "y": 109.5959595959596
         }
       ]
+    },
+    "madrid": {
+      "id": "madrid",
+      "name": "Spanish Grand Prix",
+      "svgFile": "madrid.svg",
+      "lengthMeters": 5335,
+      "corners": [
+        {
+          "number": 1,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 388.7,
+            "max": 448.7
+          },
+          "x": 44.0,
+          "y": 212.4
+        },
+        {
+          "number": 2,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 449.9,
+            "max": 509.9
+          },
+          "x": 24.4,
+          "y": 200.9
+        },
+        {
+          "number": 3,
+          "type": "medium",
+          "expectedDistanceRange": {
+            "min": 562.1,
+            "max": 622.1
+          },
+          "x": 23.3,
+          "y": 162.9
+        },
+        {
+          "number": 4,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 1359.1,
+            "max": 1419.1
+          },
+          "x": 275.8,
+          "y": 44.5
+        },
+        {
+          "number": 5,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 1477.6,
+            "max": 1537.6
+          },
+          "x": 316.9,
+          "y": 58.8
+        },
+        {
+          "number": 6,
+          "type": "medium",
+          "expectedDistanceRange": {
+            "min": 1546.5,
+            "max": 1606.5
+          },
+          "x": 339.3,
+          "y": 57.9
+        },
+        {
+          "number": 7,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 1813.1,
+            "max": 1873.1
+          },
+          "x": 429.8,
+          "y": 27.2
+        },
+        {
+          "number": 8,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 1846.9,
+            "max": 1906.9
+          },
+          "x": 441.0,
+          "y": 20.8
+        },
+        {
+          "number": 9,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 1907.9,
+            "max": 1967.9
+          },
+          "x": 457.8,
+          "y": 34.0
+        },
+        {
+          "number": 10,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 2180.0,
+            "max": 2240.0
+          },
+          "x": 554.6,
+          "y": 24.8
+        },
+        {
+          "number": 11,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 2282.6,
+            "max": 2342.6
+          },
+          "x": 581.0,
+          "y": 50.1
+        },
+        {
+          "number": 12,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 2650.5,
+            "max": 2710.5
+          },
+          "x": 678.2,
+          "y": 84.3
+        },
+        {
+          "number": 13,
+          "type": "medium",
+          "expectedDistanceRange": {
+            "min": 3209.3,
+            "max": 3269.3
+          },
+          "x": 510.1,
+          "y": 44.8
+        },
+        {
+          "number": 14,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 3404.6,
+            "max": 3464.6
+          },
+          "x": 463.8,
+          "y": 91.2
+        },
+        {
+          "number": 15,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 3593.3,
+            "max": 3653.3
+          },
+          "x": 397.0,
+          "y": 102.1
+        },
+        {
+          "number": 16,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 3681.1,
+            "max": 3741.1
+          },
+          "x": 375.4,
+          "y": 125.0
+        },
+        {
+          "number": 17,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 3907.5,
+            "max": 3967.5
+          },
+          "x": 378.5,
+          "y": 206.5
+        },
+        {
+          "number": 18,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 4148.0,
+            "max": 4208.0
+          },
+          "x": 308.8,
+          "y": 256.8
+        },
+        {
+          "number": 19,
+          "type": "fast",
+          "expectedDistanceRange": {
+            "min": 4342.8,
+            "max": 4402.8
+          },
+          "x": 299.8,
+          "y": 323.0
+        },
+        {
+          "number": 20,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 4674.8,
+            "max": 4734.8
+          },
+          "x": 181.4,
+          "y": 354.0
+        },
+        {
+          "number": 21,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 4828.3,
+            "max": 4888.3
+          },
+          "x": 187.7,
+          "y": 407.3
+        },
+        {
+          "number": 22,
+          "type": "slow",
+          "expectedDistanceRange": {
+            "min": 5129.9,
+            "max": 5189.9
+          },
+          "x": 81.7,
+          "y": 422.6
+        }
+      ]
     }
   }
 }
