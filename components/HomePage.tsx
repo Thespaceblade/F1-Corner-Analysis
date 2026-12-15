@@ -5,8 +5,9 @@ import Link from 'next/link'
 import Image from 'next/image'
 import AppNav from './AppNav'
 import RedTrackSilhouette from './RedTrackSilhouette'
-import HeroTrackStage, { type HeroCorner } from './home/HeroTrackStage'
+import HeroTrackStage from './home/HeroTrackStage'
 import { getSeasonTeams } from '../lib/seasonMetadata'
+import type { LatestRace } from '../lib/latestRace'
 
 const HOME_YEAR = 2026
 
@@ -48,8 +49,8 @@ const TRACK_PREVIEWS = [
   { id: 'abu-dhabi', label: 'Abu Dhabi', svgFile: 'abudhabi.svg' },
 ] as const
 
-function trackHref(trackId: string, session?: string) {
-  const query = new URLSearchParams({ year: String(HOME_YEAR) })
+function trackHref(trackId: string, session?: string, year: number = HOME_YEAR) {
+  const query = new URLSearchParams({ year: String(year) })
   if (session) query.set('session', session)
   return `/race/${encodeURIComponent(trackId)}?${query.toString()}`
 }
@@ -98,36 +99,18 @@ const HERO_MODES = [
   { code: 'Season', detail: 'standings', href: `/season?year=${HOME_YEAR}` },
 ] as const
 
-const LATEST = {
-  year: HOME_YEAR,
-  roundLabel: 'Round 11',
-  name: 'Hungarian Grand Prix',
-  location: 'Hungaroring · Budapest',
-  trackFile: 'hungary',
-  href: trackHref('hungary', 'R'),
-  sessions: [
-    { label: 'Race', href: trackHref('hungary', 'R') },
-    { label: 'Qualifying', href: trackHref('hungary', 'Q') },
-    { label: 'Season', href: `/season?year=${HOME_YEAR}` },
-  ],
-} as const
-
-const HERO_CORNERS: HeroCorner[] = [
-  { number: 1, type: 'medium', x: 17.7, y: 380.6 },
-  { number: 2, type: 'fast', x: 253.4, y: 471.4 },
-  { number: 3, type: 'fast', x: 236.9, y: 380.6 },
-  { number: 4, type: 'medium', x: 364.2, y: 153.2 },
-  { number: 5, type: 'fast', x: 358.3, y: 22.4 },
-  { number: 6, type: 'fast', x: 487.9, y: 119.0 },
-  { number: 7, type: 'medium', x: 476.2, y: 136.7 },
-  { number: 8, type: 'fast', x: 499.7, y: 226.3 },
-  { number: 9, type: 'medium', x: 568.1, y: 251.0 },
-  { number: 10, type: 'medium', x: 563.4, y: 352.4 },
-  { number: 11, type: 'fast', x: 603.4, y: 439.6 },
-  { number: 12, type: 'slow', x: 449.1, y: 615.2 },
-  { number: 13, type: 'medium', x: 344.2, y: 550.3 },
-  { number: 14, type: 'medium', x: 398.4, y: 671.7 },
-]
+function buildLatest(race: LatestRace) {
+  const sessions = [{ label: 'Race', href: trackHref(race.trackId, 'R', race.year) }]
+  if (race.hasQualifying) {
+    sessions.push({ label: 'Qualifying', href: trackHref(race.trackId, 'Q', race.year) })
+  }
+  sessions.push({ label: 'Season', href: `/season?year=${race.year}` })
+  return {
+    ...race,
+    href: trackHref(race.trackId, 'R', race.year),
+    sessions,
+  }
+}
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false)
@@ -164,7 +147,8 @@ function useScrollReveal<T extends HTMLElement>() {
   return { ref, visible }
 }
 
-export default function HomePage() {
+export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
+  const LATEST = buildLatest(latestRace)
   const reducedMotion = usePrefersReducedMotion()
   const heroRef = useRef<HTMLElement | null>(null)
   const latest = useScrollReveal<HTMLElement>()
@@ -208,12 +192,12 @@ export default function HomePage() {
         </div>
 
         <HeroTrackStage
-          svgFile={`${LATEST.trackFile}.svg`}
-          corners={HERO_CORNERS}
+          svgFile={LATEST.svgFile}
+          corners={LATEST.corners}
           href={LATEST.href}
-          ctaLabel="Open Hungarian GP"
-          ariaLabel="Open Hungarian Grand Prix race analysis"
-          raceName="Hungarian GP"
+          ctaLabel={`Open ${LATEST.shortName}`}
+          ariaLabel={`Open ${LATEST.name} race analysis`}
+          raceName={LATEST.shortName}
           roundLabel={LATEST.roundLabel}
           heroRef={heroRef}
           reducedMotion={reducedMotion}
@@ -319,7 +303,7 @@ export default function HomePage() {
               aria-label={`Open ${LATEST.name} race analysis`}
             >
               <RedTrackSilhouette
-                svgFile={`${LATEST.trackFile}.svg`}
+                svgFile={LATEST.svgFile}
                 weight="thin"
                 className="home-latest-sil"
               />
