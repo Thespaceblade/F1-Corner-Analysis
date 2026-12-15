@@ -113,7 +113,10 @@ def test_features_use_only_past_events():
     ev = _events()
     ev.loc[(ev["year"] == 2026) & (ev["roundNumber"] == 6), "gapPct"] = 6.5
     changed = pm.add_features(ev)
-    early = lambda f: f[f["order"] <= 202605].sort_values(["order", "driver"])[pm.FEATURES].reset_index(drop=True)
+
+    def early(f):
+        return f[f["order"] <= 202605].sort_values(["order", "driver"])[pm.FEATURES].reset_index(drop=True)
+
     pd.testing.assert_frame_equal(early(feats), early(changed))
 
 
