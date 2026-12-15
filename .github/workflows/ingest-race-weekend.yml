@@ -1,0 +1,165 @@
+name: Ingest race weekend data
+
+# Pulls every finished session that is missing on disk, rebuilds the caches,
+# re-runs the data checks and opens (or updates) one PR for review.
+# Sources: OpenF1 for laps and telemetry, Jolpica for the official
+# classification. F1's own live timing refuses cloud runners, so FastF1's
+# timing backend is not used here.
+
+on:
+  schedule:
+    # Monday and Tuesday 06:00 UTC. Races end Sunday (Las Vegas ends early
+    # Sunday UTC). The Tuesday run picks up anything OpenF1 or Jolpica had not
+    # published yet, and updates the same PR.
+    - cron: "0 6 * * 1"
+    - cron: "0 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      years:
+        description: "Seasons to fetch, space separated (blank = current year)"
+        required: false
+        default: ""
+      rounds:
+        description: "Only these round numbers, space separated (blank = all finished rounds)"
+        required: false
+        default: ""
+      force:
+        description: "Re-fetch sessions that already look fine"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ingest-race-weekend
+  cancel-in-progress: false
+
+env:
+  INGEST_BRANCH: data/race-weekend-ingest
+  WORK: ${{ github.workspace }}/cache/ingest
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements/requirements-pipeline.txt
+
+      - name: Install pipeline dependencies
+        run: pip install -r scripts/requirements/requirements-pipeline.txt
+
+      - name: Unit tests for the pipeline scripts
+        run: python -m pytest -q tests/python
+
+      - name: Pick seasons
+        id: seasons
+        env:
+          IN_YEARS: ${{ inputs.years }}
+          IN_ROUNDS: ${{ inputs.rounds }}
+          IN_FORCE: ${{ inputs.force }}
+        run: |
+          # Digits and spaces only, so the values are safe to pass on.
+          years="$(echo "$IN_YEARS" | tr -cd '0-9 ')"
+          rounds="$(echo "$IN_ROUNDS" | tr -cd '0-9 ')"
+          [ -z "${years// }" ] && years="$(date -u +%Y)"
+          echo "fetch=$years" >> "$GITHUB_OUTPUT"
+          [ -n "${rounds// }" ] && echo "rounds=--rounds $rounds" >> "$GITHUB_OUTPUT"
+          [ "$IN_FORCE" = "true" ] && echo "force=--force" >> "$GITHUB_OUTPUT"
+          echo "Fetching seasons: $years ${rounds:+(rounds $rounds)}"
+
+      - name: Fetch new sessions
+        id: fetch
+        run: |
+          mkdir -p "$WORK"
+          set +e
+          python scripts/data_fetching/backfill_seasons.py \
+            --years ${{ steps.seasons.outputs.fetch }} \
+            ${{ steps.seasons.outputs.rounds }} ${{ steps.seasons.outputs.force }} \
+            --source openf1 \
+            --summary-json "$WORK/summary.json"
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Anything new?
+        id: changed
+        run: |
+          if [ -n "$(git status --porcelain -- public/data)" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+            git status --short -- public/data | head -50
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+            echo "No new data. Nothing to open a PR for."
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.changed.outputs.yes == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Rebuild sessions index and season caches
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npx next dev -p 3000 > "$WORK/next.log" 2>&1 &
+          server=$!
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3000/api/seasons/2024/summary && break
+            sleep 3
+          done
+          node scripts/buildDataCaches.cjs
+          kill "$server" || true
+
+      - name: Run data checks
+        id: verify
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          years="$(ls public/data | sed -n 's/^calendar\([0-9]\{4\}\)\.json$/\1/p' | tr '\n' ' ')"
+          set +e
+          python scripts/validation/verify_season_data.py --years $years --fresh
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Write PR text
+        if: steps.changed.outputs.yes == 'true'
+        run: |
+          python scripts/data_fetching/ingest_summary.py \
+            --summary "$WORK/summary.json" \
+            --verification reports/data-verification.json \
+            --verify-exit "${{ steps.verify.outputs.exit }}" \
+            --backfill-exit "${{ steps.fetch.outputs.exit }}" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --body-out "$WORK/pr-body.md" --title-out "$WORK/pr-title.txt"
+          echo "TITLE=$(cat "$WORK/pr-title.txt")" >> "$GITHUB_ENV"
+          cat "$WORK/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the data PR
+        id: pr
+        if: steps.changed.outputs.yes == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: ${{ env.INGEST_BRANCH }}
+          base: ${{ github.event.repository.default_branch }}
+          add-paths: |
+            public/data
+            reports
+          commit-message: ${{ env.TITLE }}
+          title: ${{ env.TITLE }}
+          body-path: ${{ env.WORK }}/pr-body.md
+          labels: data
+          assignees: ${{ github.repository_owner }}
+          delete-branch: true
+
+      - name: Fail the run if checks or fetches failed
+        if: steps.fetch.outputs.exit != '0' || steps.verify.outputs.exit == '1'
+        run: |
+          echo "::error::fetch exit ${{ steps.fetch.outputs.exit }}, checks exit ${{ steps.verify.outputs.exit }}. See the PR body or step summary."
+          exit 1
