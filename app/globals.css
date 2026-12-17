@@ -202,8 +202,9 @@ body{
 
 .home-hero {
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* Full screen below the shared JasonInData bar (jid-bar.js sets --jid-bar-h). */
+  min-height: calc(100vh - var(--jid-bar-h, 0px));
+  min-height: calc(100dvh - var(--jid-bar-h, 0px));
   display: flex;
   align-items: stretch;
   isolation: isolate;
@@ -2672,8 +2673,8 @@ body{
 }
 
 .track-visualiser.is-expanded {
-  min-height: calc(100dvh - 5.5rem);
-  height: calc(100dvh - 5.5rem);
+  min-height: calc(100dvh - 5.5rem - var(--jid-bar-h, 0px));
+  height: calc(100dvh - 5.5rem - var(--jid-bar-h, 0px));
 }
 
 .track-visualiser-frame {
