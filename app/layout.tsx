@@ -1,6 +1,7 @@
 import './globals.css'
 import React from 'react'
 import { Barlow_Condensed, IBM_Plex_Mono, Sora } from 'next/font/google'
+import JidBar from '../components/JidBar'
 
 const display = Barlow_Condensed({
   subsets: ['latin'],
@@ -23,21 +24,38 @@ const mono = IBM_Plex_Mono({
   display: 'swap',
 })
 
+const description =
+  'Corner-level Formula 1 telemetry and season standings from FastF1: entry, apex, exit, and championship review.'
+
 export const metadata = {
-  title: 'F1 Corner Analysis',
-  description:
-    'Corner-level Formula 1 telemetry and season standings from FastF1: entry, apex, exit, and championship review.',
+  metadataBase: new URL('https://f1.jasonindata.com'),
+  title: 'F1 Corner Analysis · JasonInData',
+  description,
+  // Icons and share card in the shared JasonInData tile style.
   icons: {
-    icon: '/logos/f1-corner-analysis.png',
-    shortcut: '/logos/f1-corner-analysis.png',
-    apple: '/logos/f1-corner-analysis.png',
+    icon: [
+      { url: '/icons/icon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
   },
+  openGraph: {
+    title: 'F1 Corner Analysis',
+    description,
+    url: 'https://f1.jasonindata.com',
+    siteName: 'JasonInData',
+    images: [{ url: '/og.png', width: 1200, height: 630 }],
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image', title: 'F1 Corner Analysis', description, images: ['/og.png'] },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body>
+        <JidBar project="f1-corner-analysis" name="F1 Corner Analysis" theme="dark" />
         <div className="min-h-screen">{children}</div>
       </body>
     </html>
