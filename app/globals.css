@@ -104,7 +104,8 @@ body{
 
 .app-topbar--overlay {
   position: absolute;
-  top: 0;
+  /* Sit below the shared JasonInData bar, which is in normal flow above. */
+  top: var(--jid-bar-h, 0px);
   left: 0;
   right: 0;
   z-index: 20;
