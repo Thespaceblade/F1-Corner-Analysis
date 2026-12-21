@@ -4,6 +4,8 @@ import React, { useMemo, useState } from 'react'
 import { SeasonData } from '../../../lib/seasonTypes'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getDriverColor, getTeamById } from '../../../lib/teamData'
+import SectionHeader from '../../SectionHeader'
+import DriverAvatar from '../../formatting/DriverAvatar'
 
 type ChampionshipProgressionChartProps = {
   seasonData: SeasonData
@@ -101,26 +103,28 @@ export default function ChampionshipProgressionChart({
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-gray-100">Points by round</h2>
-        <div className="flex gap-2">
-          {(['drivers', 'constructors'] as const).map((type) => (
-            <button
-              key={type}
-              type="button"
-              aria-pressed={championshipType === type}
-              onClick={() => switchType(type)}
-              className={`px-3 py-1.5 text-xs rounded border transition ${
-                championshipType === type
-                  ? 'bg-accent/15 text-accent border-accent/40'
-                  : 'bg-gray-800 text-gray-400 border-gray-700 hover:border-accent/40'
-              }`}
-            >
-              {type === 'drivers' ? 'Drivers' : 'Constructors'}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SectionHeader
+        title="Points by round"
+        action={
+          <div className="flex gap-2">
+            {(['drivers', 'constructors'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={championshipType === type}
+                onClick={() => switchType(type)}
+                className={`px-3 py-1.5 text-xs rounded border transition ${
+                  championshipType === type
+                    ? 'bg-accent/15 text-accent border-accent/40'
+                    : 'bg-gray-800 text-gray-400 border-gray-700 hover:border-accent/40'
+                }`}
+              >
+                {type === 'drivers' ? 'Drivers' : 'Constructors'}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-1.5">
         {visibleEntities.map((entity) => {
@@ -146,6 +150,9 @@ export default function ChampionshipProgressionChart({
                   style={{ borderColor: color, borderTopStyle: isDashed(entity) ? 'dashed' : 'solid' }}
                   aria-hidden="true"
                 />
+              )}
+              {championshipType === 'drivers' && (
+                <DriverAvatar code={entity} year={seasonData.year} size={20} />
               )}
               {entityLabel(entity)}
             </button>

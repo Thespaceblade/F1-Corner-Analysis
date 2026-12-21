@@ -5,6 +5,7 @@ import { SeasonData, getTrackType, type TrackType } from '../../../lib/seasonTyp
 import { getDriverColor, getTeamById } from '../../../lib/teamData'
 import DriverBadge from '../../formatting/DriverBadge'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { DriverTick } from '../../formatting/DriverChartParts'
 
 type TrackTypeAnalysisProps = {
   seasonData: SeasonData
@@ -167,13 +168,19 @@ export default function TrackTypeAnalysis({
 
       {chartData.length > 0 && (
         <div className="border border-gray-700 rounded-lg p-4 backdrop-blur-sm bg-gray-800/30">
-          <h5 className="text-sm font-semibold text-gray-200 mb-3">
+          <h3 className="block-title has-rule">
             Points on {TRACK_TYPE_META[activeType].label.toLowerCase()} circuits
-          </h5>
+          </h3>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <XAxis dataKey="name" stroke="#a1a1aa" tick={{ fill: '#f0f0f0', fontSize: 11 }} />
+                <XAxis
+                  dataKey="name"
+                  stroke="#a1a1aa"
+                  interval={0}
+                  height={44}
+                  tick={<DriverTick axis="x" year={seasonData.year} />}
+                />
                 <YAxis stroke="#a1a1aa" tick={{ fill: '#f0f0f0', fontSize: 11 }} />
                 <Tooltip
                   contentStyle={{

@@ -116,17 +116,14 @@ export default function ExportAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Export & Share
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Export session data, generate shareable links, and export charts.
-        </p>
       </div>
 
       {/* Export Data */}
       <div className="panel p-4">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Export Session Data
         </h4>
         <div className="space-y-4">
@@ -175,7 +172,7 @@ export default function ExportAnalysis({
 
       {/* Share Link */}
       <div className="panel p-4">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Share Session
         </h4>
         <div className="space-y-4">
@@ -194,7 +191,7 @@ export default function ExportAnalysis({
 
       {/* Export Chart */}
       <div className="panel p-4">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Export Charts
         </h4>
         <div className="space-y-4">
@@ -214,7 +211,7 @@ export default function ExportAnalysis({
 
       {/* Session Info */}
       <div className="panel p-4">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Session Information
         </h4>
         <div className="space-y-2 text-sm text-gray-400">

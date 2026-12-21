@@ -12,6 +12,7 @@ import LoadingIndicator from '../LoadingIndicator'
 import CustomSelect from '../CustomSelect'
 import SeasonControls from '../SeasonControls'
 import { useSeasonData } from '../useSeasonData'
+import SectionHeader from '../SectionHeader'
 
 type SeasonTab = 'overview' | 'drivers' | 'teams' | 'head-to-head' | 'tracks' | 'track-types'
 
@@ -51,7 +52,7 @@ export default function SeasonReviewPanel({
   const inProgress = seasonData != null && !seasonData.isSeasonComplete && seasonData.totalRaces > 0
 
   return (
-    <div className="relative space-y-5">
+    <div className="relative space-y-8">
       <div className="flex flex-col-reverse gap-3 border-b border-gray-700/60 md:flex-row md:items-end md:justify-between">
         <div className="flex min-w-0 overflow-x-auto scrollbar-hide">
           {seasonTabs.map((tab) => {
@@ -126,20 +127,37 @@ export default function SeasonReviewPanel({
                 />
               </>
             )}
-            {selectedTab === 'drivers' && <DriverStandingsTable seasonData={seasonData} />}
-            {selectedTab === 'teams' && <TeamStandingsTable seasonData={seasonData} />}
+            {selectedTab === 'drivers' && (
+              <>
+                <SectionHeader title="Driver standings" />
+                <DriverStandingsTable seasonData={seasonData} />
+              </>
+            )}
+            {selectedTab === 'teams' && (
+              <>
+                <SectionHeader title="Constructor standings" />
+                <TeamStandingsTable seasonData={seasonData} />
+              </>
+            )}
             {selectedTab === 'head-to-head' && (
-              <HeadToHeadComparison seasonData={seasonData} selectedDrivers={selectedDrivers} />
+              <>
+                <SectionHeader title="Head to head" />
+                <HeadToHeadComparison seasonData={seasonData} selectedDrivers={selectedDrivers} />
+              </>
             )}
             {selectedTab === 'tracks' && (
-              <TrackByTrackAnalysis
-                key={year}
-                seasonData={seasonData}
-                selectedDrivers={selectedDrivers}
-              />
+              <>
+                <SectionHeader title="Driver results" />
+                <TrackByTrackAnalysis
+                  key={year}
+                  seasonData={seasonData}
+                  selectedDrivers={selectedDrivers}
+                />
+              </>
             )}
             {selectedTab === 'track-types' && (
               <div className="space-y-4">
+                <SectionHeader title="Results by track type" />
                 <SeasonControls
                   year={year}
                   selectedDrivers={selectedDrivers}

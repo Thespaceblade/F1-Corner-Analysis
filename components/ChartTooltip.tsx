@@ -3,6 +3,7 @@
 import React from 'react'
 import { TooltipProps } from 'recharts'
 import TyreCompoundIcon from './TyreCompoundIcon'
+import DriverAvatar from './formatting/DriverAvatar'
 import TimeDisplay from './formatting/TimeDisplay'
 
 type CustomTooltipProps = TooltipProps<number, string> & {
@@ -27,6 +28,7 @@ export default function ChartTooltip({ active, payload, label, compoundMap }: Cu
 
           return (
             <div key={index} className="flex items-center gap-2 text-xs">
+              <DriverAvatar code={driverCode} size={20} />
               <span
                 className="font-medium"
                 style={{ color: entry.color || '#9aa4b2' }}

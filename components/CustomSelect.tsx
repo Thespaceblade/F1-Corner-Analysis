@@ -7,6 +7,8 @@ type Option = {
   value: string | number
   label: string
   icon?: string
+  /** Element shown before the label, such as a driver photo. */
+  media?: React.ReactNode
   meta?: string
   disabled?: boolean
 }
@@ -206,6 +208,7 @@ export default function CustomSelect({
         aria-haspopup="listbox"
       >
         <div className="flex items-center gap-2 truncate min-w-0">
+          {selectedOption?.media}
           {selectedOption?.icon && (
             <img 
               src={selectedOption.icon} 
@@ -287,6 +290,7 @@ export default function CustomSelect({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 truncate min-w-0">
+                    {option.media}
                     {option.icon && (
                       <img 
                         src={option.icon} 

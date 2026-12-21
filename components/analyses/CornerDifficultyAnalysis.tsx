@@ -125,12 +125,9 @@ export default function CornerDifficultyAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Corner Difficulty Ranking
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Rank corners by difficulty based on time variance, speed loss, and importance to lap time.
-        </p>
       </div>
 
       {/* Corner Type Statistics */}
@@ -152,7 +149,7 @@ export default function CornerDifficultyAnalysis({
       {/* Difficulty Ranking Chart */}
       {difficultyChartData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Top 15 Most Difficult Corners (by Time Variance)
           </h4>
           <div className="h-80">
@@ -207,7 +204,7 @@ export default function CornerDifficultyAnalysis({
 
       {/* Difficulty Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Complete Difficulty Ranking
         </h4>
         <div className="overflow-x-auto">

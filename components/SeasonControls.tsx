@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react'
 import { getSeasonTeams, getDriverColor } from '../lib/teamData'
+import DriverAvatar from './formatting/DriverAvatar'
 
 type SeasonControlsProps = {
   year: number
@@ -60,7 +61,7 @@ export default function SeasonControls({
             type="button"
             aria-pressed={active}
             onClick={() => toggleDriver(code)}
-            className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
               active
                 ? 'text-gray-100'
                 : 'border-gray-800 text-gray-500 hover:border-gray-600 hover:text-gray-300'
@@ -69,6 +70,7 @@ export default function SeasonControls({
               active ? { backgroundColor: `${color}22`, borderColor: `${color}88` } : undefined
             }
           >
+            <DriverAvatar code={code} year={year} size={20} />
             {code}
           </button>
         )

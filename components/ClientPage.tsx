@@ -20,6 +20,8 @@ import { resolveTrackKey, type VenueByYear } from '../lib/trackVenue'
 import { filterDriversForTrack } from '../lib/trackDrivers'
 import { getAvailableCalendarYears, getCalendarForYear, type SeasonCalendar } from '../lib/calendarData'
 import { getSupportedSeasonYears } from '../lib/teamData'
+import SectionHeader from './SectionHeader'
+import DriverBadge from './formatting/DriverBadge'
 
 type TrackData = {
   id: string
@@ -599,10 +601,10 @@ export default function ClientPage({ trackId }: ClientPageProps){
   const tocSections = useMemo(() => {
     if (!currentTrack) return []
     return [
-      { id: 'track-visualization', label: 'Track Visualization', level: 1 },
-      { id: 'track-information', label: 'Track Information', level: 1 },
+      { id: 'track-visualization', label: 'Circuit', level: 1 },
+      { id: 'track-information', label: 'Circuit facts', level: 1 },
       { id: 'lap-time-comparison', label: 'Lap Time Comparison', level: 1 },
-      { id: 'analysis-panel', label: 'Analysis Panel', level: 1 },
+      { id: 'analysis-panel', label: 'Session analysis', level: 1 },
     ]
   }, [currentTrack])
 
@@ -683,6 +685,11 @@ export default function ClientPage({ trackId }: ClientPageProps){
       {/* Page content - rendered behind loading screen for smooth transition */}
       <main className={`max-w-6xl mx-auto px-4 pt-6 page-content ${pageContentVisible ? 'page-content-visible' : 'page-content-hidden'}`}>
       <div className="relative">
+        {currentTrack && (
+          <h1 className="mb-6 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:pr-16">
+            {currentTrack.name} {selectedYear > 0 ? selectedYear : ''}
+          </h1>
+        )}
         {currentTrack && tocSections.length > 0 && (
           <div
             className="absolute top-0 right-0 hidden lg:block"
@@ -755,166 +762,158 @@ export default function ClientPage({ trackId }: ClientPageProps){
 
       {currentTrack && (
         <>
-          <section id="track-visualization" className="mt-6 grid gap-6 page-section page-section-3 race-track-split">
-            <div className="panel p-4 race-track-map-panel">
-              <div className="track-map-mode-bar" role="tablist" aria-label="Circuit map mode">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={trackMapMode === '3d'}
-                  className={`track-map-mode-btn${trackMapMode === '3d' ? ' is-active' : ''}`}
-                  onClick={() => setTrackMapMode('3d')}
-                >
-                  3D
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={trackMapMode === '2d'}
-                  className={`track-map-mode-btn${trackMapMode === '2d' ? ' is-active' : ''}`}
-                  onClick={() => setTrackMapMode('2d')}
-                >
-                  2D
-                </button>
+          <section id="track-visualization" className="mt-12 scroll-mt-6 page-section page-section-3">
+            <SectionHeader title="Circuit" />
+            <div className="grid gap-6 race-track-split">
+              <div className="panel p-4 race-track-map-panel">
+                <div className="track-map-mode-bar" role="tablist" aria-label="Circuit map mode">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={trackMapMode === '3d'}
+                    className={`track-map-mode-btn${trackMapMode === '3d' ? ' is-active' : ''}`}
+                    onClick={() => setTrackMapMode('3d')}
+                  >
+                    3D
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={trackMapMode === '2d'}
+                    className={`track-map-mode-btn${trackMapMode === '2d' ? ' is-active' : ''}`}
+                    onClick={() => setTrackMapMode('2d')}
+                  >
+                    2D
+                  </button>
+                </div>
+                <div className="race-circuit-stage-host">
+                  <CircuitTrackStage
+                    svgFile={currentTrack.svgFile}
+                    corners={currentTrack.corners}
+                    orientation={trackMapMode}
+                    autoSpin={trackMapMode === '3d'}
+                    scaleFactor={getCircuitVisualScale(currentTrack.id)}
+                    fit="panel"
+                  />
+                </div>
               </div>
-              <div className="race-circuit-stage-host">
-                <CircuitTrackStage
-                  svgFile={currentTrack.svgFile}
-                  corners={currentTrack.corners}
-                  orientation={trackMapMode}
-                  autoSpin={trackMapMode === '3d'}
-                  scaleFactor={getCircuitVisualScale(currentTrack.id)}
-                  fit="panel"
-                />
-              </div>
-            </div>
-            <div id="track-information" className="panel p-4">
-              <div className="text-lg font-bold">{currentTrack.name}</div>
-              <div className="text-gray-600">{selectedYear}</div>
-              <div className="mt-2 text-sm text-gray-400">
-                Session: {sessionLabel}
-              </div>
-              
-              {/* Track Information Section */}
-              {trackInfo[venueKey] && (
-                <div className="mt-4 space-y-3 text-sm">
-                  <div>
-                    <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
-                      Location
+              <div id="track-information" className="panel p-4">
+                <h3 className="block-title has-rule">Circuit facts</h3>
+
+                {/* Track Information Section */}
+                {trackInfo[venueKey] && (
+                  <div className="space-y-3 text-sm">
+                    <div>
+                      <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
+                        Location
+                      </div>
+                      <div className="text-gray-300">{trackInfo[venueKey].location}</div>
                     </div>
-                    <div className="text-gray-300">{trackInfo[venueKey].location}</div>
+                    
+                    {trackInfo[venueKey].trackLength && (
+                      <div>
+                        <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
+                          Track Length
+                        </div>
+                        <div className="text-gray-300">{trackInfo[venueKey].trackLength}</div>
+                      </div>
+                    )}
+                    
+                    {trackInfo[venueKey].elevationChange && (
+                      <div>
+                        <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
+                          Elevation Change
+                        </div>
+                        <div className="text-gray-300">{trackInfo[venueKey].elevationChange}</div>
+                      </div>
+                    )}
+                    
+                    {trackInfo[venueKey].firstGrandPrix && (
+                      <div>
+                        <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
+                          First Grand Prix
+                        </div>
+                        <div className="text-gray-300">{trackInfo[venueKey].firstGrandPrix}</div>
+                      </div>
+                    )}
+                    
+                    {trackInfo[venueKey].funFacts && trackInfo[venueKey].funFacts!.length > 0 && (
+                      <div>
+                        <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-2">
+                          Fun Facts
+                        </div>
+                        <ul className="space-y-1.5 text-gray-300">
+                          {trackInfo[venueKey].funFacts!.map((fact, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="text-accent mt-0.5">•</span>
+                              <span className="text-xs leading-relaxed">{fact}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
-                  
-                  {trackInfo[venueKey].trackLength && (
-                    <div>
-                      <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
-                        Track Length
-                      </div>
-                      <div className="text-gray-300">{trackInfo[venueKey].trackLength}</div>
-                    </div>
-                  )}
-                  
-                  {trackInfo[venueKey].elevationChange && (
-                    <div>
-                      <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
-                        Elevation Change
-                      </div>
-                      <div className="text-gray-300">{trackInfo[venueKey].elevationChange}</div>
-                    </div>
-                  )}
-                  
-                  {trackInfo[venueKey].firstGrandPrix && (
-                    <div>
-                      <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-1">
-                        First Grand Prix
-                      </div>
-                      <div className="text-gray-300">{trackInfo[venueKey].firstGrandPrix}</div>
-                    </div>
-                  )}
-                  
-                  {trackInfo[venueKey].funFacts && trackInfo[venueKey].funFacts!.length > 0 && (
-                    <div>
-                      <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-2">
-                        Fun Facts
-                      </div>
-                      <ul className="space-y-1.5 text-gray-300">
-                        {trackInfo[venueKey].funFacts!.map((fact, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-accent mt-0.5">•</span>
-                            <span className="text-xs leading-relaxed">{fact}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+                )}
+                
+                <div className="mt-6 pt-4 border-t border-gray-700 text-sm text-gray-300">
+                  <h3 className="block-title mb-3">{sessionLabel} data</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedDrivers.length
+                      ? selectedDrivers.map(code => (
+                          <DriverBadge key={code} code={code} year={selectedYear} size="sm" variant="chip" />
+                        ))
+                      : <span className="text-gray-500">None. Use Drivers presets or team logos above.</span>
+                    }
+                  </div>
                 </div>
-              )}
-              
-              <div className="mt-6 pt-4 border-t border-gray-700 text-sm text-gray-300">
-                <div className="font-semibold uppercase tracking-wide text-xs text-gray-400 mb-2">
-                  Selected Drivers
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedDrivers.length
-                    ? selectedDrivers.map(code => (
-                        <span
-                          key={code}
-                          className="inline-flex items-center justify-center rounded-full border border-gray-700 bg-gray-800/70 px-2 py-0.5 text-xs font-medium text-gray-200"
-                        >
-                          {code}
-                        </span>
-                      ))
-                    : <span className="text-gray-500">None. Use Drivers presets or team logos above.</span>
-                  }
-                </div>
-              </div>
-              {sessionData?.meta && (
-                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                  <span>
-                    {sessionData.meta.validLapCount ?? sessionData.meta.totalLapCount ?? 0} valid laps
-                    {typeof sessionData.meta.totalLapCount === 'number' && typeof sessionData.meta.validLapCount === 'number'
-                      ? ` / ${sessionData.meta.totalLapCount}`
-                      : ''}
-                  </span>
-                  {typeof sessionData.meta.outlierLapCount === 'number' && sessionData.meta.outlierLapCount > 0 && (
-                    <span className="text-[11px] text-gray-400">
-                      {sessionData.meta.outlierLapCount} flagged as outliers
+                {sessionData?.meta && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                    <span>
+                      {sessionData.meta.validLapCount ?? sessionData.meta.totalLapCount ?? 0} valid laps
+                      {typeof sessionData.meta.totalLapCount === 'number' && typeof sessionData.meta.validLapCount === 'number'
+                        ? ` / ${sessionData.meta.totalLapCount}`
+                        : ''}
                     </span>
-                  )}
+                    {typeof sessionData.meta.outlierLapCount === 'number' && sessionData.meta.outlierLapCount > 0 && (
+                      <span className="text-[11px] text-gray-400">
+                        {sessionData.meta.outlierLapCount} flagged as outliers
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="mt-3 flex items-center gap-2 text-xs text-gray-300">
+                  <button
+                    type="button"
+                    onClick={() => setShowOutliers(prev => !prev)}
+                    className={`rounded border px-2 py-1 transition ${
+                      showOutliers
+                        ? 'border-accent text-accent'
+                        : 'border-gray-600 text-gray-400 hover:border-accent/40 hover:text-accent'
+                    }`}
+                  >
+                    {showOutliers ? 'Hide outlier laps' : 'Show outlier laps'}
+                  </button>
+                  <span className="text-[11px] text-gray-500">
+                    Outliers include out/in laps, safety car laps, yellow flag laps, etc.
+                  </span>
                 </div>
-              )}
-              <div className="mt-3 flex items-center gap-2 text-xs text-gray-300">
-                <button
-                  type="button"
-                  onClick={() => setShowOutliers(prev => !prev)}
-                  className={`rounded border px-2 py-1 transition ${
-                    showOutliers
-                      ? 'border-accent text-accent'
-                      : 'border-gray-600 text-gray-400 hover:border-accent/40 hover:text-accent'
-                  }`}
-                >
-                  {showOutliers ? 'Hide outlier laps' : 'Show outlier laps'}
-                </button>
-                <span className="text-[11px] text-gray-500">
-                  Outliers include out/in laps, safety car laps, yellow flag laps, etc.
-                </span>
+                {sessionError && (
+                  <div className="mt-4 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                    {sessionError}
+                  </div>
+                )}
+                {sessionData?.notes?.length ? (
+                  <div className="mt-4 text-xs text-gray-500 space-y-1">
+                    {sessionData.notes.map((note, idx) => (
+                      <div key={idx}>• {note}</div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-              {sessionError && (
-                <div className="mt-4 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  {sessionError}
-                </div>
-              )}
-              {sessionData?.notes?.length ? (
-                <div className="mt-4 text-xs text-gray-500 space-y-1">
-                  {sessionData.notes.map((note, idx) => (
-                    <div key={idx}>• {note}</div>
-                  ))}
-                </div>
-              ) : null}
             </div>
           </section>
 
-          <section id="lap-time-comparison" className="page-section page-section-4">
+          <section id="lap-time-comparison" className="mt-12 scroll-mt-6 page-section page-section-4">
             <ChartPanel 
               sessionData={sessionData}
               selectedDrivers={selectedDrivers}
@@ -927,7 +926,8 @@ export default function ClientPage({ trackId }: ClientPageProps){
             />
           </section>
 
-          <section id="analysis-panel" className="page-section page-section-5">
+          <section id="analysis-panel" className="mt-12 scroll-mt-6 page-section page-section-5">
+            <SectionHeader title="Session analysis" />
             <AnalysisPanel
             sessionData={sessionData}
             cornerPerformance={cornerPerformance}

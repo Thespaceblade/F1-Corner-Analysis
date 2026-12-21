@@ -4,6 +4,8 @@ import React, { useMemo } from 'react'
 import { SessionPayload } from '../../lib/sessionDataClient'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
 import { getDriverColor as getSeasonDriverColor } from '../../lib/teamData'
+import { DriverLegend, DriverTick } from '../formatting/DriverChartParts'
+import DriverBadge from '../formatting/DriverBadge'
 
 type ConsistencyAnalysisProps = {
   sessionData: SessionPayload
@@ -152,17 +154,14 @@ export default function ConsistencyAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Consistency Analysis
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Analyze lap time consistency, standard deviation, and performance distribution.
-        </p>
       </div>
 
       {/* Consistency Summary Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Consistency Metrics
         </h4>
         <div className="overflow-x-auto">
@@ -187,7 +186,9 @@ export default function ConsistencyAnalysis({
 
                 return (
                   <tr key={driver.driver} className="border-b border-gray-800 hover:bg-gray-800/30">
-                    <td className="py-2 px-3 font-medium text-gray-200">{driver.driver}</td>
+                    <td className="py-2 px-3 font-medium text-gray-200">
+                      <DriverBadge code={driver.driver} year={sessionData.meta.year} size="sm" variant="badge" />
+                    </td>
                     <td className="text-right py-2 px-3 text-gray-300">
                       {driver.avgLapTime !== null ? driver.avgLapTime.toFixed(3) : 'N/A'}s
                     </td>
@@ -225,7 +226,7 @@ export default function ConsistencyAnalysis({
       {/* Consistency Comparison Chart */}
       {consistencyData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Consistency Comparison
           </h4>
           <div className="h-64">
@@ -234,8 +235,10 @@ export default function ConsistencyAnalysis({
                 <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
                 <XAxis 
                   dataKey="driver" 
+                  tick={<DriverTick axis="x" year={sessionData.meta.year} />}
+                  interval={0}
+                  height={44}
                   stroke="#9aa4b2"
-                  tick={{ fill: '#9aa4b2', fontSize: 12 }}
                   label={{ value: 'Driver', position: 'insideBottom', offset: -5, fill: '#9aa4b2', fontSize: 12 }}
                 />
                 <YAxis 
@@ -275,7 +278,7 @@ export default function ConsistencyAnalysis({
       {/* Lap Time Distribution */}
       {distributionData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Lap Time Distribution
           </h4>
           <p className="text-xs text-gray-400 mb-4">
@@ -314,9 +317,7 @@ export default function ConsistencyAnalysis({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Bar 
                     key={driver}
