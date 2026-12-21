@@ -131,15 +131,6 @@ export default function DriverStandingsTable({ seasonData }: SeasonDataProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-gray-200">
-          Driver Standings - {seasonData.year}
-        </h4>
-        <p className="text-xs text-gray-400">
-          Click column headers to sort • Click rows to expand
-        </p>
-      </div>
-
       <div className="border border-gray-700 rounded-lg overflow-hidden backdrop-blur-sm bg-gray-800/30">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
