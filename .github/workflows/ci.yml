@@ -30,6 +30,7 @@ env:
     scripts/validation/check_data_files.py
     scripts/etl/session_parquet.py
     scripts/etl/bronze.py
+    scripts/monitoring
     tests/python
     tests/dbt
 
