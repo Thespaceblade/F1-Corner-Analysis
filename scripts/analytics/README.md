@@ -56,8 +56,8 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
 
 `scripts/data_fetching/fetch_practice.py` stores each driver's best lap per tyre in FP1 to
 FP3 (`public/data/practice/{year}.json`, from OpenF1). The weekly ingest adds new rounds.
-Error fell from 0.468% to 0.435% in 2025 and from 0.578% to 0.483% in 2026. The set of
-practice inputs was chosen on 2025 alone, so 2026 is the fairer test. Sprint weekends only
+Error fell from 0.468% to 0.435% in 2025 and from 0.578% to 0.483% in 2026. Every set
+of practice inputs tried on top of form beat the model without them in both seasons. Sprint weekends only
 have FP1, and practice did not clearly help there.
 
 ### Do corner speeds help?
