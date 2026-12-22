@@ -105,6 +105,77 @@ def resample_to_common_distance(
     return out
 
 
+# Car data normally updates about 4 times a second. A stretch this long without a
+# new reading (s) is a dropout: nothing measured inside it can be trusted.
+MIN_DROPOUT_S = 1.0
+# Dropouts adding up to this much (s) distort the lap's measured distance.
+LONG_DROPOUT_S = 2.0
+
+
+def find_dropouts(telemetry: pd.DataFrame, min_seconds: float = MIN_DROPOUT_S) -> List[tuple[int, int]]:
+    """
+    Stretches of a lap's raw telemetry where the car sent no new reading, as
+    ``(first_idx, last_idx)`` sample positions.
+
+    The feed either skips samples or keeps repeating the last one. A moving car
+    never holds speed, RPM, throttle and gear all exactly still for a second, so
+    a run of identical samples is a frozen feed. The last index is the first new
+    reading after the dropout.
+    """
+    if pd is None or telemetry is None or len(telemetry) < 2 or "Time" not in telemetry.columns:
+        return []
+    channels = [c for c in ("Speed", "RPM", "Throttle", "nGear") if c in telemetry.columns]
+    if "Speed" not in channels or "RPM" not in channels:
+        return []
+    values = telemetry[channels].to_numpy(dtype=float)
+    t = pd.to_timedelta(telemetry["Time"]).dt.total_seconds().to_numpy()
+    changed = np.nonzero((np.diff(values, axis=0) != 0).any(axis=1))[0] + 1
+    fresh = np.concatenate([[0], changed])
+    if fresh[-1] != len(t) - 1:
+        fresh = np.append(fresh, len(t) - 1)
+    return [(int(a), int(b)) for a, b in zip(fresh[:-1], fresh[1:]) if t[b] - t[a] >= min_seconds]
+
+
+def dropout_seconds(telemetry: pd.DataFrame, dropouts: List[tuple[int, int]]) -> float:
+    """Total time covered by ``find_dropouts`` stretches."""
+    if not dropouts:
+        return 0.0
+    t = pd.to_timedelta(telemetry["Time"]).dt.total_seconds().to_numpy()
+    return float(sum(t[b] - t[a] for a, b in dropouts))
+
+
+def correct_dropout_distance(
+    telemetry: pd.DataFrame, dropouts: List[tuple[int, int]], lap_length: float
+) -> pd.DataFrame:
+    """
+    Make a lap with dropouts measure ``lap_length``.
+
+    Distance is integrated from speed, so a feed frozen at 189 km/h moves every
+    later corner by hundreds of metres. The missing (or extra) distance belongs to
+    the dropouts and is shared between them by duration, on top of what the frozen
+    speed gave. The rest of the lap keeps its measured distance. Returns the lap
+    unchanged when the correction would need the car to stop or go faster than
+    400 km/h.
+    """
+    if not dropouts:
+        return telemetry
+    t = pd.to_timedelta(telemetry["Time"]).dt.total_seconds().to_numpy()
+    step = np.diff(telemetry["Distance"].to_numpy(dtype=float))
+    start = float(telemetry["Distance"].iloc[0])
+    lost = np.zeros(len(step), dtype=bool)
+    for a, b in dropouts:
+        lost[a:b] = True
+    seconds = np.diff(t)
+    extra_speed = (lap_length - start - float(step.sum())) / float(seconds[lost].sum())
+    step = np.where(lost, step + seconds * extra_speed, step)
+    for a, b in dropouts:
+        if not 0 < step[a:b].sum() / (t[b] - t[a]) * 3.6 <= 400:
+            return telemetry
+    out = telemetry.copy()
+    out["Distance"] = start + np.concatenate([[0.0], np.cumsum(step)])
+    return out
+
+
 def detect_corners(
     speed_series: pd.Series,
     distance_series: pd.Series,
@@ -216,6 +287,7 @@ def assign_track_corners(
     zones: List[Dict[str, int]],
     track_corners: List[Dict[str, Any]],
     lap_number: int,
+    dropouts: List[tuple[float, float]] | None = None,
 ) -> List[Dict[str, Any]]:
     """
     One corner record per official corner of the track, in the same shape as
@@ -228,6 +300,9 @@ def assign_track_corners(
     fastest point between their apexes. A corner taken without braking is
     measured across its window. Braking zones that match no official corner are
     dropped, so a lap never has more corners than the track.
+
+    ``dropouts`` are ``(from, to)`` distances where the car sent no data. A corner
+    that touches one was not measured, so it gets no record.
     """
     windows = official_corner_windows(track_corners)
     if pd is None or telemetry is None or telemetry.empty or not windows:
@@ -286,6 +361,10 @@ def assign_track_corners(
     out = []
     for w, tri in zip(windows, triples):
         if tri is None:
+            continue
+        lo = min(w["min"], dist[tri["start_idx"]])
+        hi = max(w["max"], dist[tri["end_idx"]])
+        if any(a < hi and b > lo for a, b in dropouts or []):
             continue
         m = calculate_corner_metrics(telemetry, [tri], lap_number)
         if not m:

@@ -15,6 +15,11 @@ import pandas as pd
 MIN_SPEED_DROP = 12.0
 # A corner must be measured on at least this share of drivers' laps to be kept.
 MIN_COVERAGE = 0.6
+# Two laps further apart than this were driven in different conditions (a drying
+# track, a lap cut short by a flag), so their corner speeds say nothing about the
+# drivers. Measured on lap time: slower lap / faster lap.
+MAX_LAP_GAP_MATE = 1.03
+MAX_LAP_GAP_FIELD = 1.05
 
 SPEED_CLASSES = [(0, 120, "slow"), (120, 200, "medium"), (200, 1000, "fast")]
 
@@ -55,6 +60,15 @@ def lap_corners(lap_corners: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
+def matches_official_turns(corners: pd.DataFrame, turns: int | None) -> bool:
+    """False when a session numbers more corners than the track has. Such data
+    predates the matching to official turns, and one number means different places
+    for different drivers."""
+    if turns is None or corners.empty:
+        return True
+    return bool(corners["cornerNumber"].max() <= turns)
+
+
 def session_zones(laps: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
     """Per-driver metrics for every braking corner of a qualifying session."""
     best = fastest_laps(laps, corners)
@@ -85,10 +99,14 @@ def session_zones(laps: pd.DataFrame, corners: pd.DataFrame) -> pd.DataFrame:
     zones["speedClass"] = zones["fieldMinSpeed"].map(speed_class)
     zones["minSpeedDelta"] = zones["minSpeed"] - zones["fieldMinSpeed"]
     zones["brakingDelta"] = zones["brakingDistance"] - zones["fieldBraking"]
+    off_pace = zones["lapTimeSeconds"] > MAX_LAP_GAP_FIELD * best["lapTimeSeconds"].median()
+    zones.loc[off_pace, ["minSpeedDelta", "brakingDelta"]] = np.nan
     # Teammate deltas isolate the driver from the car.
-    mate = zones[["zone", "team", "driver", "minSpeed", "brakingDistance"]]
+    mate = zones[["zone", "team", "driver", "lapTimeSeconds", "minSpeed", "brakingDistance"]]
     pair = zones.merge(mate, on=["zone", "team"], suffixes=("", "_mate"))
     pair = pair[pair["driver"] != pair["driver_mate"]]
+    gap = pair[["lapTimeSeconds", "lapTimeSeconds_mate"]]
+    pair = pair[gap.max(axis=1) <= MAX_LAP_GAP_MATE * gap.min(axis=1)]
     pair = pair.groupby(["zone", "driver"]).agg(mateMinSpeed=("minSpeed_mate", "mean"), mateBraking=("brakingDistance_mate", "mean"))
     zones = zones.join(pair, on=["zone", "driver"])
     zones["minSpeedVsMate"] = zones["minSpeed"] - zones["mateMinSpeed"]
@@ -100,7 +118,8 @@ def driver_profiles(all_zones: pd.DataFrame) -> pd.DataFrame:
     """Season profile per driver: average deltas by corner speed class.
 
     Positive ``minSpeedVsMate`` means the driver carries more minimum speed than
-    their teammate through that class of corner. Negative ``brakingVsMate``
+    their teammate through that class of corner. Laps too far apart in time to
+    compare carry no delta and do not count. Negative ``brakingVsMate``
     means they brake over a shorter distance (later and harder).
     """
     if all_zones.empty:

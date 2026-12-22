@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from analytics import build_analytics as ba  # noqa: E402
 from analytics import braking_zones as bz  # noqa: E402
 from analytics import pace_model as pm  # noqa: E402
 from analytics import tyre_deg as td  # noqa: E402
@@ -48,6 +49,36 @@ def test_session_zones_teammate_delta_and_drops_flat_corners():
     assert z.loc["BBB", "minSpeedVsMate"] == pytest.approx(-10)
     assert np.isnan(z.loc["CCC", "minSpeedVsMate"])
     assert z.loc["AAA", "fieldMinSpeed"] == 105
+
+
+def test_session_zones_does_not_compare_laps_from_different_conditions():
+    laps = pd.DataFrame([
+        {"driver": d, "team": t, "lapNumber": 1, "lapTimeSeconds": lt, "isValid": True}
+        for d, t, lt in [("AAA", "X", 80.0), ("BBB", "X", 92.0), ("CCC", "Y", 80.5), ("DDD", "Y", 81.0)]
+    ])
+    corners = pd.concat([
+        pd.DataFrame([_corner(1, 400, 500, 300, v)]).assign(driver=d, lapNumber=1)
+        for d, v in [("AAA", 110), ("BBB", 80), ("CCC", 105), ("DDD", 107)]
+    ])
+    z = bz.session_zones(laps, corners).set_index("driver")
+    assert z.loc["BBB", "minSpeed"] == 80  # the reading itself stays
+    assert np.isnan(z.loc["BBB", "minSpeedDelta"])
+    assert np.isnan(z.loc["AAA", "minSpeedVsMate"]) and np.isnan(z.loc["BBB", "minSpeedVsMate"])
+    assert z.loc["CCC", "minSpeedVsMate"] == pytest.approx(-2)
+
+
+def test_sessions_with_more_corners_than_the_track_are_not_official():
+    corners = pd.DataFrame({"cornerNumber": [1, 20]})
+    assert bz.matches_official_turns(corners, 20)
+    assert not bz.matches_official_turns(pd.DataFrame({"cornerNumber": [1, 35]}), 20)
+    assert bz.matches_official_turns(corners, None)
+
+
+def test_turn_count_follows_a_one_off_venue():
+    tracks = ba.load_tracks()
+    assert ba.turns_at(tracks, "azerbaijan", 2025) == 20
+    assert ba.turns_at(tracks, "bahrain", 2026) == ba.turns_at(tracks, "sepang", 2026)
+    assert ba.turns_at(tracks, "nowhere", 2026) is None
 
 
 def _stint_laps(slope, n=15, total=50, driver="AAA", compound="MEDIUM", start_lap=10):
