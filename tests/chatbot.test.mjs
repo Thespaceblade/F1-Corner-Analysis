@@ -137,9 +137,14 @@ await check('turns too close to separate are read as one corner', () => {
 })
 
 await check('a straight read as a corner is dropped', () => {
-  const drivers = [[4800, 96], [4810, 95], [4795, 97], [4930, 279]].map(([apex, min]) => new Map([[16, { apex, min }]]))
+  const lap = (...passes) => new Map(passes.map(([apex, min], index) => [index + 1, { apex, min }]))
+  const usual = () => lap([500, 230], [900, 120], [1500, 165], [2100, 90], [3000, 200])
+  const drivers = [usual(), usual(), usual(), usual(),
+    lap([500, 230], [900, 120], [1510, 280], [2100, 90], [3000, 200]), // right place, impossible speed
+    lap([500, 230], [900, 120], [1500, 165], [2230, 95], [3000, 210]), // wrong place
+    lap([500, 230], [900, 120], [1500, 165], [2230, 279], [3130, 300])] // whole lap out of step
   dropMisplaced(drivers)
-  assert.deepEqual(drivers.map((corners) => corners.has(16)), [true, true, true, false])
+  assert.deepEqual(drivers.map((corners) => [...corners.keys()].join('')), ['12345', '12345', '12345', '12345', '1245', '1235', ''])
 })
 
 await check('season tools answer the questions the model got wrong', async () => {

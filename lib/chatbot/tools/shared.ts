@@ -117,7 +117,7 @@ export function turnCount(year: number, roundId: string): number | null {
 }
 
 /** Windows sharing this many metres are read as one corner. */
-const SHARED_WINDOW_M = 30
+const SHARED_WINDOW_M = 15
 
 /**
  * Official turns grouped into the corners telemetry can tell apart. Where two

@@ -15,7 +15,7 @@ type Tool = {
   run: (args: ToolArgs) => Promise<string>
 }
 
-const year = { type: 'integer', description: 'Season. Leave out for the latest.' }
+const year = { type: 'integer', description: 'Season. Leave it out for "this year", "this season" or when no year is given: that means the latest one.' }
 const race = { type: 'string', description: 'Race by name, city, circuit or round number, or "last".' }
 const drivers = { type: 'array', items: { type: 'string' }, description: 'Driver codes or names. Leave out for everyone.' }
 const span = {
@@ -33,7 +33,7 @@ const TOOLS: Record<string, Tool> = {
   },
   compare_drivers: {
     label: 'Driver comparison',
-    description: 'Drivers over a season: points, wins, poles, averages, DNFs, and how each did against the teammate. Use for best, worst or overrated driver, standings, and teammate battles. Does not know who is a rookie.',
+    description: 'Drivers over a season: points, wins, poles, averages, DNFs, and how each did against the teammate. The teammate record is always included, so to judge one driver pass only that driver and never guess who the teammate is. Use for best, worst or overrated driver, standings, and teammate battles. Does not know who is a rookie.',
     parameters: { year, drivers, ...span },
     run: compareDriversSeason,
   },

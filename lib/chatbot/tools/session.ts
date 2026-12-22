@@ -185,19 +185,34 @@ function cornersOnLap(records: CornerMetrics[], lapNumber: number): Map<number, 
   return out
 }
 
-/** A reading taken this far from where the field took the corner is of another piece of track. */
+// A real reading sits near where, and near how fast, the rest of the field took the corner.
 const MAX_APEX_OFFSET_M = 60
+const MAX_SPEED_OFFSET_KMH = 20
+const MAX_SPEED_OFFSET_SHARE = 0.18
+/** With this share of corners misread, the whole lap is out of step with the track. */
+const MISALIGNED_SHARE = 0.25
 
-/** Remove misplaced readings, such as a straight measured as a corner. Changes the maps it is given. */
+/**
+ * Remove misplaced readings, such as a straight measured as a corner, and every
+ * reading of a lap with many of them. Changes the maps it is given.
+ */
 export function dropMisplaced(drivers: Array<Map<number, CornerPass>>): void {
-  const numbers = new Set(drivers.flatMap((corners) => Array.from(corners.keys())))
-  for (const number of numbers) {
-    const usual = median(drivers.flatMap((corners) => corners.get(number)?.apex ?? []))
-    if (usual === null) continue
-    for (const corners of drivers) {
-      const apex = corners.get(number)?.apex
-      if (apex !== undefined && Math.abs(apex - usual) > MAX_APEX_OFFSET_M) corners.delete(number)
-    }
+  const numbers = Array.from(new Set(drivers.flatMap((corners) => Array.from(corners.keys()))))
+  const usual = new Map(
+    numbers.map((number) => {
+      const passes = drivers.flatMap((corners) => corners.get(number) ?? [])
+      return [number, { apex: median(passes.flatMap((pass) => pass.apex ?? [])), min: median(passes.map((pass) => pass.min))! }]
+    }),
+  )
+  for (const corners of drivers) {
+    const bad = Array.from(corners).filter(([number, pass]) => {
+      const { apex, min } = usual.get(number)!
+      const gap = Math.abs(pass.min - min)
+      const misplaced = apex !== null && pass.apex !== undefined && Math.abs(pass.apex - apex) > MAX_APEX_OFFSET_M
+      return misplaced || (gap > MAX_SPEED_OFFSET_KMH && gap > min * MAX_SPEED_OFFSET_SHARE)
+    })
+    if (bad.length >= corners.size * MISALIGNED_SHARE) corners.clear()
+    else bad.forEach(([number]) => corners.delete(number))
   }
 }
 
@@ -239,6 +254,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
     throw new ToolInputError(`Corner data for the ${title} is not matched to official turn numbers yet, so it cannot be used.`)
   }
   dropMisplaced(Array.from(byDriver.values(), (entry) => entry.corners))
+  for (const [code, entry] of byDriver) if (!entry.corners.size) byDriver.delete(code)
   for (const entry of byDriver.values()) entry.corners = joinGroups(entry.corners, groups)
   const groupOf = (number: number) => groups.find((group) => group.includes(number)) ?? [number]
   const name = (number: number) => groupOf(number).join('-')
@@ -246,7 +262,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   const joined = groups.filter((group) => group.length > 1).map((group) => group.join('-'))
   const intro = `${title}, corner speeds in km/h on each driver's fastest lap. min = slowest point of the corner; a higher min means more speed carried through.${joined.length ? ` Turns too close together to separate are read as one: ${joined.join(', ')}.` : ''}`
   const missing = wanted.filter((code) => !byDriver.has(code))
-  const missingLine = missing.length ? `No corner telemetry for ${missing.map(driverLabel).join(', ')}.` : ''
+  const missingLine = missing.length ? `No usable corner telemetry for ${missing.map(driverLabel).join(', ')}.` : ''
 
   if (corner) {
     const rows = Array.from(byDriver)
