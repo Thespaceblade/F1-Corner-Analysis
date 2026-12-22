@@ -17,6 +17,8 @@ import CircuitTrackStage, {
   getCircuitVisualScale,
   type CircuitTrackCorner,
 } from './CircuitTrackStage'
+import SectionHeader from './SectionHeader'
+import DriverAvatar from './formatting/DriverAvatar'
 
 const PREFERENCES_STORAGE_KEY = 'f1ca:user-preferences:v1'
 
@@ -860,7 +862,16 @@ export default function TrackSelectorPage() {
                                 <div className="track-visualiser-stat">
                                   <span className="track-visualiser-stat-label">Winner</span>
                                   <span className="track-visualiser-stat-value is-accent">
-                                    {highlightsLoading ? '…' : highlights?.winner ?? 'N/A'}
+                                    {highlightsLoading ? (
+                                      '…'
+                                    ) : highlights?.winner ? (
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <DriverAvatar code={highlights.winner} year={selectedYear} size={24} />
+                                        {highlights.winner}
+                                      </span>
+                                    ) : (
+                                      'N/A'
+                                    )}
                                   </span>
                                   {highlights?.winnerTeam && (
                                     <span className="track-visualiser-stat-note">
@@ -871,7 +882,16 @@ export default function TrackSelectorPage() {
                                 <div className="track-visualiser-stat">
                                   <span className="track-visualiser-stat-label">Pole</span>
                                   <span className="track-visualiser-stat-value is-accent">
-                                    {highlightsLoading ? '…' : highlights?.pole ?? 'N/A'}
+                                    {highlightsLoading ? (
+                                      '…'
+                                    ) : highlights?.pole ? (
+                                      <span className="inline-flex items-center gap-1.5">
+                                        <DriverAvatar code={highlights.pole} year={selectedYear} size={24} />
+                                        {highlights.pole}
+                                      </span>
+                                    ) : (
+                                      'N/A'
+                                    )}
                                   </span>
                                   {highlights?.poleTeam && (
                                     <span className="track-visualiser-stat-note">
@@ -961,6 +981,7 @@ export default function TrackSelectorPage() {
             </section>
           )}
 
+          {selected && <SectionHeader title="All circuits" />}
           <div className="track-selector-grid">
             {tracks.map((track) => {
               const flag = getCountryFlagIcon(track.countryCode)

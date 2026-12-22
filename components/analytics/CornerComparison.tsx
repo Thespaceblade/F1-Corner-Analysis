@@ -4,9 +4,12 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { CornersFile, CornerSession, SpeedClass, fetchAnalytics } from '../../lib/analyticsTypes'
 import {
-  DIVERGE_NEG, DIVERGE_POS, GRID, LoadState, Note, SERIES_A, SERIES_B, Section, Select, TableToggle,
+  DIVERGE_NEG, DIVERGE_POS, GRID, LoadState, Note, SERIES_A, SERIES_B, Section, Select, TEXT_SECONDARY, TableToggle,
   TooltipBox, axisProps, fmt,
 } from './shared'
+import CustomSelect from '../CustomSelect'
+import DriverAvatar from '../formatting/DriverAvatar'
+import { DriverTick } from '../formatting/DriverChartParts'
 
 const SPEED_CLASS_LABEL: Record<SpeedClass, string> = {
   slow: 'Slow corners (under 120 km/h)',
@@ -83,12 +86,15 @@ export default function CornerComparison({ years }: { years: number[] }) {
       .sort((x, y) => (y.minSpeedVsMate ?? 0) - (x.minSpeedVsMate ?? 0))
   }, [data, speedClass])
 
-  const driverOptions = session?.drivers.map((d) => ({ value: d.driver, label: `${d.driver} (${d.team})` })) ?? []
+  const driverOptions = session?.drivers.map((d) => ({
+    value: d.driver,
+    label: `${d.driver} (${d.team})`,
+    media: <DriverAvatar code={d.driver} year={year} size={24} />,
+  })) ?? []
 
   return (
     <Section
       id="corners"
-      kicker="Driver comparison"
       title="Corner speed and braking"
       aside={
         <>
@@ -109,9 +115,19 @@ export default function CornerComparison({ years }: { years: number[] }) {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Select label="Driver" value={pair[0]} options={driverOptions} onChange={(v) => setPair([v, pair[1]])} />
+            <CustomSelect
+              className="w-72 max-w-full"
+              value={pair[0]}
+              options={driverOptions}
+              onChange={(v) => setPair([String(v), pair[1]])}
+            />
             <span className="text-xs text-subtext">vs</span>
-            <Select label="Driver" value={pair[1]} options={driverOptions} onChange={(v) => setPair([pair[0], v])} />
+            <CustomSelect
+              className="w-72 max-w-full"
+              value={pair[1]}
+              options={driverOptions}
+              onChange={(v) => setPair([pair[0], String(v)])}
+            />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -123,6 +139,7 @@ export default function CornerComparison({ years }: { years: number[] }) {
               positiveIsGood
               unit="km/h"
               pair={pair}
+              year={year}
             />
             <DeltaChart
               title={`Braking distance, ${pair[0]} minus ${pair[1]} (m)`}
@@ -132,6 +149,7 @@ export default function CornerComparison({ years }: { years: number[] }) {
               positiveIsGood={false}
               unit="m"
               pair={pair}
+              year={year}
             />
           </div>
 
@@ -171,7 +189,7 @@ export default function CornerComparison({ years }: { years: number[] }) {
 
           <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-sm font-semibold">Season profile: minimum speed vs teammate</h3>
+              <h3 className="block-title">Season profile: minimum speed vs teammate</h3>
               <p className="text-xs text-subtext">
                 Average over every {year} qualifying lap, same car, so the gap is down to the driver.
               </p>
@@ -183,12 +201,12 @@ export default function CornerComparison({ years }: { years: number[] }) {
               onChange={setSpeedClass}
             />
           </div>
-          <div className="mt-3" style={{ height: Math.max(240, profile.length * 22 + 40) }}>
+          <div className="mt-3" style={{ height: Math.max(240, profile.length * 26 + 40) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={profile} layout="vertical" margin={{ top: 4, right: 40, bottom: 4, left: 8 }} barCategoryGap={4}>
                 <CartesianGrid stroke={GRID} horizontal={false} />
                 <XAxis type="number" {...axisProps} unit=" km/h" />
-                <YAxis type="category" dataKey="driver" {...axisProps} width={44} />
+                <YAxis type="category" dataKey="driver" {...axisProps} interval={0} width={64} tick={<DriverTick axis="y" year={year} fill={TEXT_SECONDARY} />} />
                 <ReferenceLine x={0} stroke="#52525b" />
                 <Tooltip
                   cursor={{ fill: 'rgba(255,255,255,0.04)' }}
@@ -243,7 +261,7 @@ type DeltaRow = {
   brakeDelta: number | null
 }
 
-function DeltaChart({ title, hint, rows, dataKey, positiveIsGood, unit, pair }: {
+function DeltaChart({ title, hint, rows, dataKey, positiveIsGood, unit, pair, year }: {
   title: string
   hint: string
   rows: DeltaRow[]
@@ -251,14 +269,15 @@ function DeltaChart({ title, hint, rows, dataKey, positiveIsGood, unit, pair }: 
   positiveIsGood: boolean
   unit: string
   pair: [string, string]
+  year: number
 }) {
   return (
     <div>
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h3 className="block-title">{title}</h3>
       <p className="mb-2 text-xs text-subtext">{hint}</p>
       <div className="flex gap-4 text-xs text-subtext mb-1">
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: DIVERGE_POS }} />{pair[0]} ahead</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: DIVERGE_NEG }} />{pair[1]} ahead</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: DIVERGE_POS }} /><DriverAvatar code={pair[0]} year={year} size={20} />{pair[0]} ahead</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: DIVERGE_NEG }} /><DriverAvatar code={pair[1]} year={year} size={20} />{pair[1]} ahead</span>
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">

@@ -248,7 +248,8 @@ jobs:
 
       # A PR opened with GITHUB_TOKEN does not trigger pull_request workflows,
       # so the data PR would show no checks. workflow_dispatch is the one event
-      # GITHUB_TOKEN may start, and the run attaches to the PR's head commit.
+      # GITHUB_TOKEN may start. Its checks do not count toward the required
+      # "CI passed" check, so ci.yml also reports that as a commit status.
       - name: Run CI on the data PR
         if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
         env:

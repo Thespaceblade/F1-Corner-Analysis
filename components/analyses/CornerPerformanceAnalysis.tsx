@@ -232,7 +232,7 @@ export default function CornerPerformanceAnalysis({
       {/* Corner Performance Table */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-sm font-semibold text-gray-300">
+          <h4 className="block-title">
             Corner Performance Table
           </h4>
           {cornerFilter.type !== 'all' && (
@@ -331,7 +331,7 @@ export default function CornerPerformanceAnalysis({
       {/* Corner Delta Chart */}
       {selectedDrivers.length >= 2 && deltaData.length > 0 && (
         <div>
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Corner Delta Comparison
           </h4>
           <p className="text-xs text-gray-400 mb-4">

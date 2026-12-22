@@ -83,11 +83,6 @@ export default function SeasonPage() {
       headerVariant="hero"
       kicker="Championship"
       title={selectedYear > 0 ? `${selectedYear} Season` : 'Season Review'}
-      description={
-        selectedYear > 0
-          ? `Title fight, points by round, standings, and form across the ${selectedYear} calendar.`
-          : 'Standings, head-to-heads, progression, and form by circuit type across the whole year.'
-      }
       aside={
         <Chatbot
           context={{

@@ -1,0 +1,51 @@
+name: Monitor
+
+# Checks the live site, how fresh its race data is, and the ingest job, then
+# opens, updates or closes one issue labelled "monitoring". The checks are
+# described in scripts/monitoring/check_health.py.
+#
+# Twice a day on purpose: every run wakes the scaled-to-zero Container App for
+# a few minutes. It also runs right after each ingest and each deploy.
+
+on:
+  schedule:
+    - cron: "17 3,15 * * *"
+  workflow_run:
+    workflows: ["Ingest race weekend data", "Deploy to Azure Container Apps"]
+    types: [completed]
+  workflow_dispatch:
+  # A PR that changes the monitor runs the checks without touching issues.
+  pull_request:
+    paths:
+      - .github/workflows/monitor.yml
+      - scripts/monitoring/**
+
+permissions:
+  contents: read
+  actions: read # ingest run history
+  issues: write # the alert issue
+
+# One at a time, so two runs never open two issues.
+concurrency:
+  group: monitor-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check site and ingest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/monitoring
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: python scripts/monitoring/check_health.py $DRY_RUN

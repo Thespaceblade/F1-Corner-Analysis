@@ -107,18 +107,15 @@ export default function CornerEntryExitAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Corner Entry/Exit Analysis
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Analyze corner entry speeds, apex speeds, exit speeds, and braking/acceleration zones.
-        </p>
       </div>
 
       {/* Speed Profile Chart */}
       {speedChartData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Speed Profile by Corner
           </h4>
           <div className="h-64">
@@ -180,7 +177,7 @@ export default function CornerEntryExitAnalysis({
 
       {/* Detailed Corner Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Corner Entry/Exit Details
         </h4>
         <div className="overflow-x-auto">

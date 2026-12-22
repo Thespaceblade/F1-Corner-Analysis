@@ -72,7 +72,6 @@ export default function TyreWear({ years }: { years: number[] }) {
   return (
     <Section
       id="tyres"
-      kicker="Race pace"
       title="Tyre wear curves"
       aside={<Select label="Season" value={year} options={years.map((y) => ({ value: y, label: String(y) }))} onChange={setYear} />}
     >
@@ -96,7 +95,7 @@ export default function TyreWear({ years }: { years: number[] }) {
 
           <div className="mt-6 grid gap-8 lg:grid-cols-5">
             <div className="lg:col-span-3">
-              <h3 className="text-sm font-semibold">Time lost to tyre wear (s), by tyre age</h3>
+              <h3 className="block-title">Time lost to tyre wear (s), by tyre age</h3>
               <p className="mb-2 text-xs text-subtext">Fuel corrected, relative to the first laps of each stint. Median of all stints.</p>
               <div className="mb-1 flex gap-4 text-xs text-subtext">
                 {COMPOUNDS.map((c) => (
@@ -153,7 +152,7 @@ export default function TyreWear({ years }: { years: number[] }) {
             </div>
 
             <div className="lg:col-span-2">
-              <h3 className="text-sm font-semibold">Team tyre wear vs the field (ms/lap)</h3>
+              <h3 className="block-title">Team tyre wear vs the field (ms/lap)</h3>
               <p className="mb-2 text-xs text-subtext">Compared within the same race and compound, so track and weather cancel out. Left is gentler on tyres.</p>
               <div style={{ height: Math.max(260, teams.length * 24 + 30) }}>
                 <ResponsiveContainer width="100%" height="100%">

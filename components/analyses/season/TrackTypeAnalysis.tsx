@@ -5,6 +5,7 @@ import { SeasonData, getTrackType, type TrackType } from '../../../lib/seasonTyp
 import { getDriverColor, getTeamById } from '../../../lib/teamData'
 import DriverBadge from '../../formatting/DriverBadge'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { DriverTick } from '../../formatting/DriverChartParts'
 
 type TrackTypeAnalysisProps = {
   seasonData: SeasonData
@@ -21,18 +22,15 @@ type TrackBucket = {
   quali: number[]
 }
 
-const TRACK_TYPE_META: Record<TrackType, { label: string; blurb: string }> = {
+const TRACK_TYPE_META: Record<TrackType, { label: string }> = {
   street: {
     label: 'Street',
-    blurb: 'Walls, low grip, and precision: Monaco, Singapore, Jeddah, Miami, Las Vegas, Baku.',
   },
   highSpeed: {
     label: 'High-speed',
-    blurb: 'Long straights and big aero demands: Monza, Spa, Silverstone, Bahrain.',
   },
   traditional: {
     label: 'Traditional',
-    blurb: 'Technical and permanent circuits that make up most of the calendar.',
   },
 }
 
@@ -143,14 +141,6 @@ export default function TrackTypeAnalysis({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h4 className="text-sm font-semibold text-gray-200 mb-1">Performance by Track Type</h4>
-        <p className="text-xs text-gray-400">
-          Who thrives on street circuits, high-speed tracks, and traditional layouts
-          {selectedDrivers.length > 0 ? ' · filtered to toolbar drivers' : ' · showing championship leaders'}
-        </p>
-      </div>
-
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(TRACK_TYPE_META) as TrackType[]).map((type) => {
           const active = activeType === type
@@ -169,24 +159,28 @@ export default function TrackTypeAnalysis({
                 {TRACK_TYPE_META[type].label}
               </div>
               <div className="mt-0.5 text-[11px] text-gray-500">
-                {calendarSplit[type]} race{calendarSplit[type] === 1 ? '' : 's'} this season
+                {calendarSplit[type]} race{calendarSplit[type] === 1 ? '' : 's'}
               </div>
             </button>
           )
         })}
       </div>
 
-      <p className="text-xs text-gray-500">{TRACK_TYPE_META[activeType].blurb}</p>
-
       {chartData.length > 0 && (
         <div className="border border-gray-700 rounded-lg p-4 backdrop-blur-sm bg-gray-800/30">
-          <h5 className="text-sm font-semibold text-gray-200 mb-3">
+          <h3 className="block-title has-rule">
             Points on {TRACK_TYPE_META[activeType].label.toLowerCase()} circuits
-          </h5>
+          </h3>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <XAxis dataKey="name" stroke="#a1a1aa" tick={{ fill: '#f0f0f0', fontSize: 11 }} />
+                <XAxis
+                  dataKey="name"
+                  stroke="#a1a1aa"
+                  interval={0}
+                  height={44}
+                  tick={<DriverTick axis="x" year={seasonData.year} />}
+                />
                 <YAxis stroke="#a1a1aa" tick={{ fill: '#f0f0f0', fontSize: 11 }} />
                 <Tooltip
                   contentStyle={{

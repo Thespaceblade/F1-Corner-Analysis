@@ -7,6 +7,7 @@ import { getDriverColor as getSeasonDriverColor } from '../../lib/teamData'
 import TimeDisplay from '../formatting/TimeDisplay'
 import DriverBadge from '../formatting/DriverBadge'
 import DeltaBadge from '../formatting/DeltaBadge'
+import { DriverLegend, DriverTick } from '../formatting/DriverChartParts'
 
 type SessionOverviewProps = {
   sessionData: SessionPayload
@@ -296,12 +297,9 @@ export default function SessionOverview({
       <div className="absolute inset-0 bg-gradient-to-br from-accent/5 via-transparent to-transparent rounded-lg pointer-events-none -z-10" />
       
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Session Overview
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Quick insights and key metrics from the session.
-        </p>
       </div>
 
       {/* Best Lap Breakdown - Collapsible */}
@@ -312,8 +310,7 @@ export default function SessionOverview({
           className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-gray-800/40 transition-colors"
         >
           <div>
-            <h4 className="text-sm font-semibold text-gray-200">Best Lap Breakdown</h4>
-            <p className="text-xs text-gray-400 mt-1">Best lap times with sector breakdown</p>
+            <h4 className="block-title">Best Lap Breakdown</h4>
           </div>
           <span className="text-gray-400">
             {expandedSection === 'best-lap' ? '▼' : '▶'}
@@ -392,8 +389,7 @@ export default function SessionOverview({
             className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-gray-800/40 transition-colors"
           >
             <div>
-              <h4 className="text-sm font-semibold text-gray-200">Qualifying Progression</h4>
-              <p className="text-xs text-gray-400 mt-1">Q1 → Q2 → Q3 progression</p>
+              <h4 className="block-title">Qualifying Progression</h4>
             </div>
             <span className="text-gray-400">
               {expandedSection === 'qualifying' ? '▼' : '▶'}
@@ -490,8 +486,10 @@ export default function SessionOverview({
                         <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
                         <XAxis 
                           dataKey="driver" 
+                  tick={<DriverTick axis="x" year={sessionData.meta.year} />}
+                  interval={0}
+                  height={44}
                           stroke="#9aa4b2"
-                          tick={{ fill: '#9aa4b2', fontSize: 12 }}
                           label={{ value: 'Driver', position: 'insideBottom', offset: -5, fill: '#9aa4b2', fontSize: 12 }}
                         />
                         <YAxis 
@@ -542,10 +540,7 @@ export default function SessionOverview({
           className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-gray-800/40 transition-colors"
         >
           <div>
-            <h4 className="text-sm font-semibold text-gray-200">Personal Best Tracking</h4>
-            <p className="text-xs text-gray-400 mt-1">
-              Track personal best improvements throughout session
-            </p>
+            <h4 className="block-title">Personal Best Tracking</h4>
           </div>
           <span className="text-gray-400">
             {expandedSection === 'personal-best' ? '▼' : '▶'}
@@ -609,7 +604,7 @@ export default function SessionOverview({
       {/* Lap Time Trends - Always visible but compact */}
       {lapTimeTrends.length > 0 && (
         <div className="border border-gray-700 rounded-lg p-4 backdrop-blur-sm bg-gray-800/30">
-          <h4 className="text-sm font-semibold text-gray-200 mb-3">Lap Time Trends</h4>
+          <h4 className="block-title has-rule">Lap Time Trends</h4>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={lapTimeTrends}>
@@ -643,10 +638,7 @@ export default function SessionOverview({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                  iconType="line"
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Line
                     key={driver}

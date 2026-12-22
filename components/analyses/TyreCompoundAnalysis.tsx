@@ -6,6 +6,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, Cart
 import { getDriverColor as getSeasonDriverColor } from '../../lib/teamData'
 import TimeDisplay from '../formatting/TimeDisplay'
 import DriverBadge from '../formatting/DriverBadge'
+import { DriverLegend } from '../formatting/DriverChartParts'
 
 type TyreCompoundAnalysisProps = {
   sessionData: SessionPayload
@@ -180,17 +181,14 @@ export default function TyreCompoundAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Tyre Compound Analysis
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Analyze performance by tyre compound and tyre life.
-        </p>
       </div>
 
       {/* Compound Summary Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Compound Performance Summary
         </h4>
         <div className="overflow-x-auto">
@@ -266,7 +264,7 @@ export default function TyreCompoundAnalysis({
       {/* Compound Comparison Chart */}
       {compoundChartData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Average Lap Time by Compound
           </h4>
           <div className="h-64">
@@ -301,9 +299,7 @@ export default function TyreCompoundAnalysis({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Bar 
                     key={driver}
@@ -320,7 +316,7 @@ export default function TyreCompoundAnalysis({
       {/* Tyre Life Performance Chart */}
       {tyreLifePerformanceData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Performance vs Tyre Life
           </h4>
           <p className="text-xs text-gray-400 mb-4">
@@ -358,10 +354,7 @@ export default function TyreCompoundAnalysis({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                  iconType="line"
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Line
                     key={driver}

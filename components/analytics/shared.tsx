@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import SectionHeader from '../SectionHeader'
 
 // Chart colours. Two-series comparisons use the validated categorical slots 1 and 2
 // (dark-mode steps); diverging bars use blue for "better" and red for "worse".
@@ -27,23 +28,16 @@ export const axisProps = {
   axisLine: { stroke: GRID },
 }
 
-export function Section({ id, kicker, title, children, aside }: {
+export function Section({ id, title, children, aside }: {
   id: string
-  kicker: string
   title: string
   children: React.ReactNode
   aside?: React.ReactNode
 }) {
   return (
-    <section id={id} className="panel p-5 sm:p-6 scroll-mt-24">
-      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-accent font-semibold">{kicker}</p>
-          <h2 className="font-display text-2xl sm:text-3xl uppercase tracking-wide">{title}</h2>
-        </div>
-        {aside && <div className="flex flex-wrap items-center gap-2">{aside}</div>}
-      </header>
-      {children}
+    <section id={id} className="scroll-mt-6">
+      <SectionHeader title={title} action={aside} />
+      <div className="panel p-5 sm:p-6">{children}</div>
     </section>
   )
 }

@@ -115,6 +115,9 @@ body{
 }
 
 .app-topbar--page {
+  /* Anchors the phone menu and keeps it above the page content. */
+  position: relative;
+  z-index: 20;
   border-bottom: 1px solid rgba(242, 238, 230, 0.06);
 }
 
@@ -149,6 +152,8 @@ body{
   font-weight: 700;
   font-size: 1.05rem;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: opacity 0.2s ease;
 }
 
@@ -198,6 +203,57 @@ body{
 
 .app-topbar-link.is-active {
   color: var(--accent-clr, #e10600);
+}
+
+.app-topbar-toggle {
+  display: none;
+}
+
+/* Phones: the links drop down from a menu button instead of sharing the row. */
+@media (max-width: 767.98px) {
+  .app-topbar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    /* Keep the 44px tap target without making the bar taller. */
+    margin: -0.5rem -0.7rem -0.5rem 0;
+    color: var(--home-ink, #f2eee6);
+  }
+
+  .app-topbar-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.25rem 1.25rem 0.5rem;
+    background: #070708;
+    border-bottom: 1px solid rgba(242, 238, 230, 0.12);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5);
+  }
+
+  .app-topbar-links.is-open { display: flex; }
+
+  .app-topbar-links .app-topbar-link {
+    padding: 0.9rem 0;
+    font-size: 0.9rem;
+  }
+
+  .app-topbar-link + .app-topbar-link {
+    border-top: 1px solid rgba(242, 238, 230, 0.06);
+  }
+}
+
+/* Small tablets: the full link row leaves no room for the circuit name. */
+@media (min-width: 768px) and (max-width: 899.98px) {
+  .app-topbar-slash,
+  .app-topbar-context { display: none; }
 }
 
 
@@ -1068,7 +1124,7 @@ body{
   padding: clamp(4rem, 9vw, 6.25rem) 0;
 }
 
-/* Red tick + hairline so section starts read clearly while scrolling */
+/* Hairline between sections; the red marker sits on the title itself */
 .home-section::before {
   content: '';
   position: absolute;
@@ -1078,23 +1134,6 @@ body{
   height: 1px;
   background: rgba(242, 238, 230, 0.1);
   pointer-events: none;
-}
-
-.home-section::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: max(1.25rem, calc((100% - 72rem) / 2 + 1.25rem));
-  width: 3.5rem;
-  height: 3px;
-  background: var(--home-signal);
-  pointer-events: none;
-}
-
-@media (min-width: 768px) {
-  .home-section::after {
-    left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
-  }
 }
 
 .home-section-inner {
@@ -1122,18 +1161,10 @@ body{
   transform: none;
 }
 
-.home-kicker {
-  margin: 0 0 0.6rem;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.68rem;
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--home-signal);
-}
-
 .home-section-title {
   margin: 0 0 0.7rem;
+  padding-left: 0.95rem;
+  border-left: 4px solid var(--home-signal);
   font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   font-size: clamp(1.9rem, 3.6vw, 2.65rem);
   font-weight: 600;
@@ -1177,10 +1208,6 @@ body{
   opacity: 0;
   transform: translateY(20px);
   transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.home-latest-copy .home-section-title {
-  margin-bottom: 0;
 }
 
 .home-latest-board {
@@ -1696,10 +1723,6 @@ body{
   color: #111;
 }
 
-.home-kicker-on-paper {
-  color: #b91c1c;
-}
-
 .home-path-tags {
   list-style: none;
   margin: 0 0 1.25rem;
@@ -1860,7 +1883,6 @@ body{
   }
 }
 
-.home-kicker-on-paper { color: #b91c1c; }
 .home-title-on-paper { color: #111; }
 .home-lede-on-paper { color: #5c564e; }
 
@@ -2172,10 +2194,6 @@ body{
 
 @media (min-width: 768px) {
   .home-close-inner { padding: 0 2rem; }
-}
-
-.home-kicker-on-signal {
-  color: rgba(255, 255, 255, 0.72);
 }
 
 .home-close-title {
@@ -4235,6 +4253,57 @@ main:has(.track-visualiser) {
   border-radius: 8px;
 }
 
+/* ===================== Section headings =====================
+   section-title    a page section (red marker plus a rule across its content)
+   subsection-title a titled part of a section
+   block-title      one chart, table or card */
+
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #3f3f46;
+}
+
+.section-header-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.section-title {
+  padding-left: 0.8rem;
+  border-left: 4px solid var(--accent-clr);
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.6rem, 3vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  color: #fff;
+}
+
+.subsection-title,
+.block-title {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.subsection-title { font-size: 1.45rem; }
+.block-title { font-size: 1.2rem; }
+
+.block-title.has-rule {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border-clr);
+}
+
 /* ===================== Teams & Drivers pages ===================== */
 
 .entity-grid {
@@ -4430,19 +4499,11 @@ main:has(.track-visualiser) {
   color: var(--subtext-clr);
 }
 
-.entity-detail-name {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--text-clr);
-  line-height: 1.15;
-}
-
 .entity-detail-drivers {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
-  margin-top: 0.45rem;
 }
 
 .entity-detail-sub {

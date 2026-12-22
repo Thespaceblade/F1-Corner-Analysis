@@ -20,6 +20,9 @@ import { getDriverColor as getSeasonDriverColor } from '../lib/teamData'
 import ChartTooltip from './ChartTooltip'
 import LoadingIndicator from './LoadingIndicator'
 import F1CarIcon from './F1CarIcon'
+import SectionHeader from './SectionHeader'
+import DriverAvatar from './formatting/DriverAvatar'
+import { DriverLegend } from './formatting/DriverChartParts'
 
 type ChartPanelProps = {
   sessionData: SessionPayload | null
@@ -1101,18 +1104,11 @@ export default function ChartPanel({
   }, [isQualifyingSession, sessionData])
 
   return (
-    <div className="mt-6 panel p-4">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-100">Lap Time Comparison</h2>
-          <p className="text-xs text-gray-500">
-            {isQualifyingSession
-              ? 'Qualifying attempts shown as scatter plot. Best laps highlighted in yellow. Attempts numbered sequentially per driver.'
-              : 'Lap times pulled from FastF1 telemetry. Values plotted in seconds.'}
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          {isQualifyingSession && (
+    <div>
+      <SectionHeader
+        title="Lap time comparison"
+        action={
+          isQualifyingSession ? (
             <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
               <input
                 type="checkbox"
@@ -1122,15 +1118,15 @@ export default function ChartPanel({
               />
               <span>Show all valid times during session</span>
             </label>
-          )}
-        {sessionData?.meta?.event?.name && (
-          <div className="text-right text-xs text-gray-400">
-            <div>{sessionData.meta.event.name}</div>
-            {sessionData.meta.event.country && <div>{sessionData.meta.event.country}</div>}
-          </div>
-        )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
+      <div className="panel p-4">
+      {isQualifyingSession && (
+        <p className="mb-4 text-xs text-gray-400">
+          Best laps are highlighted in yellow. Numbers show the order of each driver&apos;s attempts.
+        </p>
+      )}
 
       {/* Event Marker Legend - Only show for race sessions when outliers are shown */}
       {isRaceSession && showOutliers && (raceEvents.pointEvents.length > 0 || raceEvents.periodEvents.length > 0) && (
@@ -1459,7 +1455,8 @@ export default function ChartPanel({
                   const originalTime = data.lapTimeSeconds - (data.offsetY || 0)
                   return (
                     <div className="panel p-2 min-w-[140px] animate-in fade-in-0 zoom-in-95 duration-200">
-                      <div className="text-xs font-semibold text-gray-300 mb-1">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-300 mb-1">
+                        <DriverAvatar code={data.driver} year={sessionData?.meta.year} size={20} />
                         {data.driver} - {data.qSegment || 'Q1'}
                       </div>
                       <div className="text-xs text-gray-200 font-mono">
@@ -1480,7 +1477,7 @@ export default function ChartPanel({
                   )
                 }}
               />
-              <Legend />
+              <Legend content={<DriverLegend year={sessionData?.meta.year} />} />
               {/* Checkered flag markers for fastest times - find the actual position in displayed data */}
               {fastestTimesBySegment.Q1 && (() => {
                 const fastest = fastestTimesBySegment.Q1
@@ -1607,7 +1604,7 @@ export default function ChartPanel({
                 tickFormatter={(value: number) => value.toFixed(1)}
               />
               <Tooltip content={<ChartTooltip compoundMap={compoundMap} />} />
-              <Legend />
+              <Legend content={<DriverLegend year={sessionData?.meta.year} />} />
               {/* Race Period Events - Highlighted areas for Safety Car and VSC (render areas first, behind lines) */}
               {periodEventsForAreas.map((period, idx) => {
                 const getPeriodStyle = (type: 'safety-car' | 'virtual-safety-car') => {
@@ -1671,6 +1668,7 @@ export default function ChartPanel({
           </ResponsiveContainer>
         </div>
       )}
+      </div>
     </div>
   )
 }

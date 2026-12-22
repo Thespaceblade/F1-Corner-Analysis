@@ -1,21 +1,27 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { SeasonData } from '../../../lib/seasonTypes'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { getDriverColor, getTeamById } from '../../../lib/teamData'
+import SectionHeader from '../../SectionHeader'
+import DriverAvatar from '../../formatting/DriverAvatar'
 
 type ChampionshipProgressionChartProps = {
   seasonData: SeasonData
-  selectedDrivers?: string[]
 }
+
+const DEFAULT_LINES = 5
+const MAX_LINES = 8
+const CHIPS_SHOWN = 10
 
 export default function ChampionshipProgressionChart({
   seasonData,
-  selectedDrivers = [],
 }: ChampionshipProgressionChartProps) {
   const [championshipType, setChampionshipType] = useState<'drivers' | 'constructors'>('drivers')
-  const [selectedEntities, setSelectedEntities] = useState<string[]>([])
+  /** Null until the user picks lines, so the default follows the standings. */
+  const [pickedEntities, setPickedEntities] = useState<string[] | null>(null)
+  const [showAll, setShowAll] = useState(false)
 
   const progression = seasonData.championshipProgression
 
@@ -30,19 +36,17 @@ export default function ChampionshipProgressionChart({
       .map((t) => t.teamId)
   }, [championshipType, seasonData])
 
-  const defaultEntities = useMemo(() => {
-    if (championshipType === 'drivers' && selectedDrivers.length > 0) {
-      return selectedDrivers
-        .map((c) => c.toUpperCase())
-        .filter((c) => allEntities.includes(c))
-        .slice(0, 8)
-    }
-    return allEntities.slice(0, 5)
-  }, [allEntities, championshipType, selectedDrivers])
+  const selectedEntities = useMemo(
+    () =>
+      pickedEntities?.filter((entity) => allEntities.includes(entity)) ??
+      allEntities.slice(0, DEFAULT_LINES),
+    [allEntities, pickedEntities],
+  )
 
-  useEffect(() => {
-    setSelectedEntities(defaultEntities)
-  }, [defaultEntities])
+  const visibleEntities = showAll
+    ? allEntities
+    : allEntities.filter((entity, index) => index < CHIPS_SHOWN || selectedEntities.includes(entity))
+  const hiddenCount = allEntities.length - visibleEntities.length
 
   const chartData = useMemo(() => {
     const maxRound = Math.max(0, ...seasonData.rounds.map((r) => r.round))
@@ -64,16 +68,33 @@ export default function ChampionshipProgressionChart({
     return data
   }, [championshipType, selectedEntities, progression, seasonData.rounds])
 
-  const toggleEntity = (entity: string) => {
-    setSelectedEntities((prev) => {
-      if (prev.includes(entity)) {
-        if (prev.length <= 1) return prev
-        return prev.filter((e) => e !== entity)
-      }
-      if (prev.length >= 8) return prev
-      return [...prev, entity]
-    })
+  const switchType = (type: 'drivers' | 'constructors') => {
+    setChampionshipType(type)
+    setPickedEntities(null)
+    setShowAll(false)
   }
+
+  const toggleEntity = (entity: string) => {
+    if (selectedEntities.includes(entity)) {
+      if (selectedEntities.length > 1) {
+        setPickedEntities(selectedEntities.filter((e) => e !== entity))
+      }
+    } else if (selectedEntities.length < MAX_LINES) {
+      setPickedEntities([...selectedEntities, entity])
+    }
+  }
+
+  const entityColor = (entity: string) =>
+    (championshipType === 'drivers'
+      ? getDriverColor(entity, seasonData.year)
+      : getTeamById(entity, seasonData.year)?.color) ?? '#e10600'
+
+  /** Teammates share a team color, so the lower scoring one is drawn dashed. */
+  const isDashed = (entity: string) =>
+    championshipType === 'drivers' &&
+    allEntities
+      .slice(0, allEntities.indexOf(entity))
+      .some((other) => selectedEntities.includes(other) && entityColor(other) === entityColor(entity))
 
   const entityLabel = (entity: string) => {
     if (championshipType === 'drivers') return entity
@@ -81,86 +102,77 @@ export default function ChampionshipProgressionChart({
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h4 className="text-sm font-semibold text-gray-200 mb-1">Championship Progression</h4>
-        <p className="text-xs text-gray-400">
-          Cumulative points by round. Toggle up to 8 lines on the chart.
-        </p>
-      </div>
+    <section className="space-y-3">
+      <SectionHeader
+        title="Points by round"
+        action={
+          <div className="flex gap-2">
+            {(['drivers', 'constructors'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={championshipType === type}
+                onClick={() => switchType(type)}
+                className={`px-3 py-1.5 text-xs rounded border transition ${
+                  championshipType === type
+                    ? 'bg-accent/15 text-accent border-accent/40'
+                    : 'bg-gray-800 text-gray-400 border-gray-700 hover:border-accent/40'
+                }`}
+              >
+                {type === 'drivers' ? 'Drivers' : 'Constructors'}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setChampionshipType('drivers')}
-            className={`px-3 py-1.5 text-xs rounded border transition ${
-              championshipType === 'drivers'
-                ? 'bg-accent/15 text-accent border-accent/40'
-                : 'bg-gray-800 text-gray-400 border-gray-700 hover:border-accent/40'
-            }`}
-          >
-            Drivers
-          </button>
-          <button
-            type="button"
-            onClick={() => setChampionshipType('constructors')}
-            className={`px-3 py-1.5 text-xs rounded border transition ${
-              championshipType === 'constructors'
-                ? 'bg-accent/15 text-accent border-accent/40'
-                : 'bg-gray-800 text-gray-400 border-gray-700 hover:border-accent/40'
-            }`}
-          >
-            Constructors
-          </button>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedEntities(allEntities.slice(0, 5))}
-            className="px-2.5 py-1 text-[11px] rounded border border-gray-700 text-gray-400 hover:border-accent/40 hover:text-accent"
-          >
-            Top 5
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedEntities(allEntities.slice(0, 8))}
-            className="px-2.5 py-1 text-[11px] rounded border border-gray-700 text-gray-400 hover:border-accent/40 hover:text-accent"
-          >
-            Top 8
-          </button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {allEntities.map((entity) => {
+      <div className="flex flex-wrap items-center gap-1.5">
+        {visibleEntities.map((entity) => {
           const active = selectedEntities.includes(entity)
-          const color =
-            championshipType === 'drivers'
-              ? getDriverColor(entity, seasonData.year) ?? '#e10600'
-              : getTeamById(entity, seasonData.year)?.color ?? '#e10600'
+          const color = entityColor(entity)
           return (
             <button
               key={entity}
               type="button"
+              aria-pressed={active}
               onClick={() => toggleEntity(entity)}
-              className={`px-2 py-1 text-[11px] rounded border transition ${
+              disabled={!active && selectedEntities.length >= MAX_LINES}
+              className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] rounded border transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 active
-                  ? 'border-accent/40 text-gray-100'
+                  ? 'text-gray-100'
                   : 'border-gray-800 text-gray-500 hover:border-gray-600'
               }`}
               style={active ? { backgroundColor: `${color}22`, borderColor: `${color}88` } : undefined}
             >
+              {active && (
+                <span
+                  className="w-4 border-t-2"
+                  style={{ borderColor: color, borderTopStyle: isDashed(entity) ? 'dashed' : 'solid' }}
+                  aria-hidden="true"
+                />
+              )}
+              {championshipType === 'drivers' && (
+                <DriverAvatar code={entity} year={seasonData.year} size={20} />
+              )}
               {entityLabel(entity)}
             </button>
           )
         })}
+        {(hiddenCount > 0 || showAll) && (
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="px-2 py-1 text-[11px] font-medium text-gray-400 transition hover:text-accent"
+          >
+            {showAll ? 'Show fewer' : `${hiddenCount} more`}
+          </button>
+        )}
       </div>
 
       <div className="border border-gray-700 rounded-lg p-4 backdrop-blur-sm bg-gray-800/30">
-        <div className="h-96">
+        <div className="h-72 sm:h-96">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 30 }}>
+            <LineChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#3f3f46" opacity={0.3} />
               <XAxis
                 dataKey="round"
@@ -181,15 +193,10 @@ export default function ChampionshipProgressionChart({
                 tick={{ fill: '#f0f0f0', fontSize: 11 }}
                 tickLine={{ stroke: '#3f3f46' }}
                 axisLine={{ stroke: '#3f3f46' }}
-                label={{
-                  value: 'Points',
-                  angle: -90,
-                  position: 'insideLeft',
-                  fill: '#a1a1aa',
-                  fontSize: 12,
-                }}
               />
               <Tooltip
+                labelFormatter={(round) => `Round ${round}`}
+                itemSorter={(item) => -Number(item.value ?? 0)}
                 contentStyle={{
                   backgroundColor: '#18181b',
                   border: '1px solid #3f3f46',
@@ -198,20 +205,16 @@ export default function ChampionshipProgressionChart({
                   color: '#f0f0f0',
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: '11px', color: '#f0f0f0' }} iconType="line" />
               {selectedEntities.map((entity) => (
                 <Line
                   key={entity}
                   type="monotone"
                   dataKey={entity}
                   name={entityLabel(entity)}
-                  stroke={
-                    championshipType === 'drivers'
-                      ? getDriverColor(entity, seasonData.year) ?? '#e10600'
-                      : getTeamById(entity, seasonData.year)?.color ?? '#e10600'
-                  }
+                  stroke={entityColor(entity)}
+                  strokeDasharray={isDashed(entity) ? '6 4' : undefined}
                   strokeWidth={2.5}
-                  dot={{ r: 3, strokeWidth: 2, fill: '#111111' }}
+                  dot={false}
                   activeDot={{ r: 5, strokeWidth: 2 }}
                   connectNulls
                 />
@@ -220,6 +223,6 @@ export default function ChampionshipProgressionChart({
           </ResponsiveContainer>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

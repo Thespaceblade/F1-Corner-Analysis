@@ -4,6 +4,9 @@ name: CI
 # race weekend ingest job opens are created with GITHUB_TOKEN, which GitHub
 # does not let trigger pull_request runs, so that job starts this workflow
 # itself with workflow_dispatch on its branch (see ingest-race-weekend.yml).
+#
+# "CI passed" is the one check main requires. It needs every other job, so a
+# new job only has to be added to its needs list, not to the repo settings.
 
 on:
   pull_request:
@@ -30,6 +33,7 @@ env:
     scripts/validation/check_data_files.py
     scripts/etl/session_parquet.py
     scripts/etl/bronze.py
+    scripts/monitoring
     tests/python
     tests/dbt
 
@@ -140,3 +144,36 @@ jobs:
 
       - name: Build (next build)
         run: npm run build
+
+  passed:
+    name: CI passed
+    needs: [python, gold, data, web]
+    # Without always() a failed job would skip this one, and GitHub counts a
+    # skipped required check as passing.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    env:
+      ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    steps:
+      # GitHub ignores checks from workflow_dispatch runs when it decides if a
+      # PR may merge, but it does count commit statuses. Without this the data
+      # PRs from the ingest job would wait on "CI passed" forever.
+      - name: Report the result as a commit status
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$ALL_PASSED" = "true" ] && state=success || state=failure
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -f state="$state" \
+            -f context="CI passed" \
+            -f description="CI run started by workflow_dispatch" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Fail unless every job passed
+        run: |
+          echo '${{ toJSON(needs.*.result) }}'
+          [ "$ALL_PASSED" = "true" ]

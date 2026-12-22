@@ -10,6 +10,8 @@ import { useYearPreference } from './useYearPreference'
 import { useSeasonData } from './useSeasonData'
 import { getTeamById } from '../lib/teamData'
 import { getTeamTrackRows } from '../lib/entityTrackPerformance'
+import SectionHeader from './SectionHeader'
+import DriverAvatar from './formatting/DriverAvatar'
 
 type TeamDetailPageProps = {
   teamId: string
@@ -68,11 +70,6 @@ export default function TeamDetailPage({ teamId }: TeamDetailPageProps) {
       contextLabel={team?.name ?? teamId}
       kicker="Constructor"
       title={team?.name ?? teamId}
-      description={
-        team
-          ? `Season-by-circuit performance for ${team.name} in ${selectedYear}.`
-          : undefined
-      }
       headerAside={yearAside}
       aside={
         <Chatbot context={{ track: '', year: selectedYear, session: '', drivers: driverCodes }} />
@@ -87,80 +84,82 @@ export default function TeamDetailPage({ teamId }: TeamDetailPageProps) {
           .
         </div>
       ) : (
-        <div className="space-y-6">
-          <section
-            className="entity-detail-header panel p-5"
-            style={{ ['--team-color' as string]: color }}
-          >
-            <span className="entity-detail-accent" aria-hidden="true" />
-            <div className="entity-detail-headline">
-              {team && (
-                <img
-                  src={team.logoPath ?? `/team-logos/${teamId}.png`}
-                  alt=""
-                  className="entity-detail-logo"
-                />
-              )}
-              <div>
-                <h2 className="entity-detail-name">{team?.name ?? teamId}</h2>
-                <div className="entity-detail-drivers">
-                  {(team?.drivers ?? []).map((driver) => (
-                    <Link
-                      key={driver.code}
-                      href={`/drivers/${encodeURIComponent(driver.code)}?year=${selectedYear}`}
-                      className="entity-detail-driver-link"
-                    >
-                      <DriverBadge
-                        code={driver.code}
-                        year={selectedYear}
-                        size="sm"
-                        variant="badge"
-                        showName
-                      />
-                    </Link>
-                  ))}
+        <div className="space-y-12">
+          <section>
+            <SectionHeader title={`${selectedYear} season`} />
+            <div
+              className="entity-detail-header panel p-5"
+              style={{ ['--team-color' as string]: color }}
+            >
+              <span className="entity-detail-accent" aria-hidden="true" />
+              <div className="entity-detail-headline">
+                {team && (
+                  <img
+                    src={team.logoPath ?? `/team-logos/${teamId}.png`}
+                    alt=""
+                    className="entity-detail-logo"
+                  />
+                )}
+                <div>
+                  <div className="entity-detail-drivers">
+                    {(team?.drivers ?? []).map((driver) => (
+                      <Link
+                        key={driver.code}
+                        href={`/drivers/${encodeURIComponent(driver.code)}?year=${selectedYear}`}
+                        className="entity-detail-driver-link"
+                      >
+                        <DriverBadge
+                          code={driver.code}
+                          year={selectedYear}
+                          size="sm"
+                          variant="badge"
+                          showName
+                        />
+                      </Link>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="entity-detail-stats">
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.totalPoints : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Points</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats?.constructorPosition != null ? `P${stats.constructorPosition}` : '—'}
-                </span>
-                <span className="entity-stat-label">Position</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.totalWins : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Wins</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.totalPodiums : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Podiums</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats?.averageFinishingPosition != null
-                    ? stats.averageFinishingPosition.toFixed(1)
-                    : '—'}
-                </span>
-                <span className="entity-stat-label">Avg finish</span>
+              <div className="entity-detail-stats">
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.totalPoints : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Points</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats?.constructorPosition != null ? `P${stats.constructorPosition}` : '—'}
+                  </span>
+                  <span className="entity-stat-label">Position</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.totalWins : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Wins</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.totalPodiums : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Podiums</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats?.averageFinishingPosition != null
+                      ? stats.averageFinishingPosition.toFixed(1)
+                      : '—'}
+                  </span>
+                  <span className="entity-stat-label">Avg finish</span>
+                </div>
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-gray-200 mb-3">Performance by Circuit</h3>
+            <SectionHeader title="Performance by circuit" />
 
             {error && (
               <div className="panel p-4 mb-3 text-sm text-amber-300">
@@ -187,7 +186,10 @@ export default function TeamDetailPage({ teamId }: TeamDetailPageProps) {
                             key={code}
                             className="text-right py-3 px-3 text-gray-400 font-semibold text-xs"
                           >
-                            {code}
+                            <span className="inline-flex items-center gap-1.5">
+                              <DriverAvatar code={code} year={selectedYear} size={24} />
+                              {code}
+                            </span>
                           </th>
                         ))}
                         <th className="text-right py-3 px-3 text-gray-400 font-semibold text-xs">PTS</th>

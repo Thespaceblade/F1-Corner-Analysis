@@ -10,6 +10,7 @@ import { useSeasonData } from './useSeasonData'
 import { getSeasonDriverEntry } from '../lib/seasonMetadata'
 import { getTeamById } from '../lib/teamData'
 import { getDriverTrackRows } from '../lib/entityTrackPerformance'
+import SectionHeader from './SectionHeader'
 
 type DriverDetailPageProps = {
   driverCode: string
@@ -72,9 +73,6 @@ export default function DriverDetailPage({ driverCode }: DriverDetailPageProps) 
       contextLabel={displayName}
       kicker="Driver"
       title={displayName}
-      description={
-        driver ? `Race-by-race performance for ${displayName} in ${selectedYear}.` : undefined
-      }
       headerAside={yearAside}
       aside={<Chatbot context={{ track: '', year: selectedYear, session: '', drivers: [code] }} />}
     >
@@ -87,78 +85,80 @@ export default function DriverDetailPage({ driverCode }: DriverDetailPageProps) 
           .
         </div>
       ) : (
-        <div className="space-y-6">
-          <section
-            className="entity-detail-header panel p-5"
-            style={{ ['--team-color' as string]: color }}
-          >
-            <span className="entity-detail-accent" aria-hidden="true" />
-            <div className="entity-detail-headline">
-              {driver?.photoPath ? (
-                <img src={driver.photoPath} alt="" className="entity-detail-photo" />
-              ) : (
-                <span className="entity-detail-photo entity-detail-photo-fallback">{code}</span>
-              )}
-              <div>
-                <h2 className="entity-detail-name">{displayName}</h2>
-                <div className="entity-detail-drivers">
-                  <span className="entity-detail-sub">
-                    {code}
-                    {driver?.number != null && ` · #${driver.number}`}
-                  </span>
-                  {team && (
-                    <Link
-                      href={`/teams/${encodeURIComponent(team.id)}?year=${selectedYear}`}
-                      className="entity-card-team"
-                    >
-                      <img
-                        src={team.logoPath ?? `/team-logos/${team.id}.png`}
-                        alt=""
-                        className="entity-card-team-logo"
-                      />
-                      {team.shortName}
-                    </Link>
-                  )}
+        <div className="space-y-12">
+          <section>
+            <SectionHeader title={`${selectedYear} season`} />
+            <div
+              className="entity-detail-header panel p-5"
+              style={{ ['--team-color' as string]: color }}
+            >
+              <span className="entity-detail-accent" aria-hidden="true" />
+              <div className="entity-detail-headline">
+                {driver?.photoPath ? (
+                  <img src={driver.photoPath} alt="" className="entity-detail-photo" />
+                ) : (
+                  <span className="entity-detail-photo entity-detail-photo-fallback">{code}</span>
+                )}
+                <div>
+                  <div className="entity-detail-drivers">
+                    <span className="entity-detail-sub">
+                      {code}
+                      {driver?.number != null && ` · #${driver.number}`}
+                    </span>
+                    {team && (
+                      <Link
+                        href={`/teams/${encodeURIComponent(team.id)}?year=${selectedYear}`}
+                        className="entity-card-team"
+                      >
+                        <img
+                          src={team.logoPath ?? `/team-logos/${team.id}.png`}
+                          alt=""
+                          className="entity-card-team-logo"
+                        />
+                        {team.shortName}
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="entity-detail-stats">
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.totalPoints : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Points</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">{rank != null ? `P${rank}` : '—'}</span>
-                <span className="entity-stat-label">Position</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.raceWins : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Wins</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats ? stats.podiums : loading ? '…' : '—'}
-                </span>
-                <span className="entity-stat-label">Podiums</span>
-              </div>
-              <div className="entity-stat">
-                <span className="entity-stat-value">
-                  {stats?.averageFinishPosition != null
-                    ? stats.averageFinishPosition.toFixed(1)
-                    : '—'}
-                </span>
-                <span className="entity-stat-label">Avg finish</span>
+              <div className="entity-detail-stats">
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.totalPoints : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Points</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">{rank != null ? `P${rank}` : '—'}</span>
+                  <span className="entity-stat-label">Position</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.raceWins : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Wins</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats ? stats.podiums : loading ? '…' : '—'}
+                  </span>
+                  <span className="entity-stat-label">Podiums</span>
+                </div>
+                <div className="entity-stat">
+                  <span className="entity-stat-value">
+                    {stats?.averageFinishPosition != null
+                      ? stats.averageFinishPosition.toFixed(1)
+                      : '—'}
+                  </span>
+                  <span className="entity-stat-label">Avg finish</span>
+                </div>
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm font-semibold text-gray-200 mb-3">Performance by Circuit</h3>
+            <SectionHeader title="Performance by circuit" />
 
             {error && (
               <div className="panel p-4 mb-3 text-sm text-amber-300">
