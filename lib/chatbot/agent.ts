@@ -1,12 +1,11 @@
 /**
  * The chatbot's loop: the model picks data tools, we run them, and it writes
- * the answer from what came back. A second pass then checks that answer
- * against the same data, because the model misreads tables it was just given.
+ * the answer from what came back.
  */
 
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions'
 import { completeChat, type CompleteChat } from './llm'
-import { buildSystemPrompt, CHECK_PROMPT, FOLLOW_UP_MARKER } from './prompts'
+import { buildSystemPrompt, FOLLOW_UP_MARKER } from './prompts'
 import { runTool, toolDefinitions } from './tools'
 import type { ChatMessage, ChatRequest, ChatResponse } from './types'
 
@@ -37,24 +36,6 @@ export function parseReply(text: string): { answer: string; followUpSuggestions:
   }
 }
 
-/** The draft with its claims corrected, or the draft itself if the check fails. */
-async function checkDraft(query: string, data: string[], draft: string, complete: CompleteChat): Promise<string> {
-  try {
-    const reply = await complete(
-      [
-        { role: 'system', content: CHECK_PROMPT },
-        { role: 'user', content: `Question: ${query}\n\nData:\n${data.join('\n\n')}\n\nDraft answer:\n${draft}` },
-      ],
-      [],
-      false,
-    )
-    return reply.content?.trim() || draft
-  } catch (error) {
-    console.warn('[chat] answer check failed:', error instanceof Error ? error.message : error)
-    return draft
-  }
-}
-
 export async function answerQuestion(request: ChatRequest, complete: CompleteChat = completeChat): Promise<ChatResponse> {
   const messages: ChatCompletionMessageParam[] = [
     { role: 'system', content: buildSystemPrompt(request.page) },
@@ -62,15 +43,13 @@ export async function answerQuestion(request: ChatRequest, complete: CompleteCha
     { role: 'user', content: request.query },
   ]
   const sources = new Set<string>()
-  const data: string[] = []
 
   for (let turn = 0; ; turn += 1) {
     const reply = await complete(messages, toolDefinitions, turn < MAX_TOOL_TURNS)
     const calls = reply.tool_calls ?? []
     if (!calls.length || turn >= MAX_TOOL_TURNS) {
-      const draft = reply.content ?? ''
-      if (!parseReply(draft).answer) throw new Error('The model returned an empty answer')
-      const { answer, followUpSuggestions } = parseReply(data.length ? await checkDraft(request.query, data, draft, complete) : draft)
+      const { answer, followUpSuggestions } = parseReply(reply.content ?? '')
+      if (!answer) throw new Error('The model returned an empty answer')
       return { answer, sources: Array.from(sources), followUpSuggestions }
     }
 
@@ -84,10 +63,7 @@ export async function answerQuestion(request: ChatRequest, complete: CompleteCha
     )
     for (const outcome of outcomes) {
       messages.push({ role: 'tool', tool_call_id: outcome.id, content: outcome.content })
-      if (outcome.source) {
-        sources.add(outcome.source)
-        data.push(outcome.content)
-      }
+      if (outcome.source) sources.add(outcome.source)
     }
   }
 }

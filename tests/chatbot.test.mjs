@@ -53,8 +53,7 @@ await check('season totals match the season cache', async () => {
   assert.equal(Number(norris.points), season.drivers.NOR.totalPoints)
   assert.equal(Number(norris.wins), season.drivers.NOR.raceWins)
   const cars = (await call('compare_cars', { year: 2025 })).content
-  assert.match(cars, new RegExp(`^Points order: 1\\. McLaren ${season.teams.mclaren.totalPoints}, `, 'm'))
-  assert.match(cars, new RegExp(`^Wins, best first: McLaren ${season.teams.mclaren.totalWins}, `, 'm'))
+  assert.match(cars, new RegExp(`^McLaren: P1, ${season.teams.mclaren.totalPoints} points, wins ${season.teams.mclaren.totalWins}, `, 'm'))
 })
 
 await check('teammate comparisons mirror each other', async () => {
@@ -73,6 +72,8 @@ await check('two way comparisons say who is ahead, including where lower is bett
   assert.match(verstappen, /wins \(8 against 7\)/)
   assert.match(verstappen, /fewer DNFs \(1 against 2\)/)
   assert.doesNotMatch(norris, /DNFs/)
+  // Not 12-8, which is Norris against Piastri.
+  assert.match(norris, /races against each other when both finished \(11 against 9\)/)
   const cars = (await call('compare_cars', { year: 2026, teams: ['Mercedes', 'red bull'] })).content
   assert.match(cars, /^Mercedes is better on: .*Fewest DNFs \(4 against 6\)/m)
 })
@@ -89,13 +90,15 @@ await check('near ties give neither side the lead', async () => {
   const cars = (await call('compare_cars', { year: 2026, teams: ['Ferrari', 'Mercedes'] })).content
   assert.match(cars, /^Level, so neither is better on: .*Fast corner speed/m)
   assert.doesNotMatch(cars, /better on: .*orner speed \(/)
-  assert.match(cars, /The season before, 2025: 1\. McLaren 833 points/)
+  assert.match(cars, /^McLaren: P4, 484 points, wins 3, .*In 2025: P1, 833 points, wins 14, .*Lost 349 points\.$/m)
+  assert.match(cars, /^Racing Bulls: P5, .*In 2025: P6, 92 points/m)
+  assert.match(cars, /^Audi: P8, .*In 2025: P9, 70 points/m)
 })
 
 await check('teammates are also compared head to head', async () => {
   const { content } = await call('compare_drivers', { year: 2026, drivers: ['Hamilton', 'Leclerc'] })
-  assert.match(content, /^Charles Leclerc \(LEC\) is better on: .*qualifying head to head \(13 against 10\)/m)
-  assert.match(content, /^Lewis Hamilton \(HAM\) is better on: .*race head to head when both finished \(10 against 9\)/m)
+  assert.match(content, /^Charles Leclerc \(LEC\) is better on: .*qualifying against each other \(13 against 10\)/m)
+  assert.match(content, /^Lewis Hamilton \(HAM\) is better on: .*races against each other when both finished \(10 against 9\)/m)
 })
 
 await check('season totals share a place when level', async () => {
@@ -158,12 +161,6 @@ await check('follow-ups are split from the answer', () => {
 await check('the loop runs tools, feeds results back and credits them', async () => {
   const seen = []
   const model = async (messages, tools, allowTools) => {
-    if (!tools.length) {
-      // The check sees the data that loaded and the draft, and can overrule it.
-      assert.match(messages[1].content, /Best car\?[^]*Points order: 1\. McLaren[^]*Draft answer:\nFerrari\./)
-      assert.doesNotMatch(messages[1].content, /Error:/)
-      return { role: 'assistant', content: 'McLaren.\nNEXT: Why? | Who won?' }
-    }
     seen.push(messages.map((message) => message.role))
     assert.equal(tools, toolDefinitions)
     assert.equal(allowTools, true)
@@ -175,33 +172,16 @@ await check('the loop runs tools, feeds results back and credits them', async ()
     }
     assert.match(messages.at(-2).content, /McLaren/)
     assert.match(messages.at(-1).content, /^Error/)
-    return { role: 'assistant', content: 'Ferrari.\nNEXT: Why? | Who won?' }
+    return { role: 'assistant', content: 'McLaren.\nNEXT: Why? | Who won?' }
   }
   const reply = await answerQuestion({ query: 'Best car?', history: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }] }, model)
   assert.deepEqual(reply, { answer: 'McLaren.', sources: ['Car comparison'], followUpSuggestions: ['Why?', 'Who won?'] })
   assert.deepEqual(seen[1], ['system', 'user', 'assistant', 'user', 'assistant', 'tool', 'tool'])
 })
 
-await check('a failed check still returns the draft, and answers without data skip it', async () => {
-  let turns = 0
-  const model = (useTool) => async (_messages, tools) => {
-    turns += 1
-    if (!tools.length) throw new Error('rate limited')
-    return useTool && turns === 1
-      ? { role: 'assistant', content: null, tool_calls: [{ id: 'a', type: 'function', function: { name: 'compare_rookies', arguments: '{}' } }] }
-      : { role: 'assistant', content: 'Lindblad.' }
-  }
-  assert.equal((await answerQuestion({ query: 'Rookie?' }, model(true))).answer, 'Lindblad.')
-  assert.equal(turns, 3)
-  turns = 0
-  assert.equal((await answerQuestion({ query: 'DRS?' }, model(false))).answer, 'Lindblad.')
-  assert.equal(turns, 1)
-})
-
 await check('a model that never stops calling tools is cut off', async () => {
   let turns = 0
-  const model = async (_messages, tools, allowTools) => {
-    if (!tools.length) return { role: 'assistant', content: 'Done.' }
+  const model = async (_messages, _tools, allowTools) => {
     turns += 1
     return allowTools
       ? { role: 'assistant', content: null, tool_calls: [{ id: String(turns), type: 'function', function: { name: 'season_summary', arguments: '{}' } }] }

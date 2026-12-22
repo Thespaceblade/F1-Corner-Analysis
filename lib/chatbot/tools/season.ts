@@ -136,27 +136,50 @@ export async function compareCars(args: ToolArgs): Promise<string> {
   const label = (row: Car) => teamLabel(row.teamId, year)
   const wanted = Array.isArray(args.teams) ? args.teams.map((team) => resolveTeam(team, year)) : []
   const pair = wanted.map((teamId) => rows.find((row) => row.teamId === teamId)).filter((row): row is Car => Boolean(row))
-  const standings = rows.map((row, index) => `${index + 1}. ${label(row)} ${row.points}${index ? ` (${rows[0].points - row.points} behind)` : ''}`)
   return [
     `Cars, ${span}. Points include sprints; the other counts are Grands Prix only. DNFs include crashes.`,
     "Raw qualifying pace = the quicker car's typical gap to the fastest time of qualifying (0% = usually fastest). It is the cleanest measure of the car.",
     `Corner speed = minimum speed against the field average. Tyre wear = time lost per lap of tyre age against rivals, negative is better. Both cover the whole ${year} season.`,
-    `Points order: ${standings.join(', ')}.`,
-    await seasonBefore(year),
+    ...(await yearOnYear(year, rows)),
     ...(pair.length === 2
       ? versusLines(pair[0], pair[1], label, metrics)
-      : rankLines(pair.length ? pair : rows, label, metrics.filter((metric) => metric.name !== 'Points'))),
+      : rankLines(pair.length ? pair : rows, label, metrics.filter((metric) => !['Points', 'Wins', 'Poles'].includes(metric.name)))),
   ].join('\n')
 }
 
-/** Where every team stood a year earlier, so a rise or fall can be described. */
-async function seasonBefore(year: number): Promise<string> {
-  const before = year - 1
-  if (!getAvailableCalendarYears().includes(before)) return ''
-  const rows = await carRows(before, (await loadSeason(before)).rounds)
-  return `The season before, ${before}: ${rows
-    .map((row, index) => `${index + 1}. ${teamLabel(row.teamId, before)} ${row.points} points, ${row.wins} wins, raw qualifying pace ${round(row.gap, 2)}% off`)
-    .join('; ')}.`
+/** The table, with each team's place and numbers a year earlier alongside, so a rise or fall can be described. */
+async function yearOnYear(year: number, rows: Car[]): Promise<string[]> {
+  const before = getAvailableCalendarYears().includes(year - 1) ? await carRows(year - 1, (await loadSeason(year - 1)).rounds) : []
+  // Teams stored under a new id since 2026.
+  const oldIds: Record<string, string> = { audi: 'stake', 'racing-bulls': 'visa-rb' }
+  const sameTeam = (now: Car, then: Car) => then.teamId === now.teamId || then.teamId === oldIds[now.teamId]
+  const facts = (row: Car, place: number) =>
+    `P${place}, ${row.points} points, wins ${row.wins}, poles ${row.poles}, raw qualifying pace ${round(row.gap, 2)}% off`
+  return rows.map((row, index) => {
+    const then = before.findIndex((old) => sameTeam(row, old))
+    const change = then === -1 ? 0 : row.points - before[then].points
+    return `${teamLabel(row.teamId, year)}: ${facts(row, index + 1)}.${
+      then === -1 ? '' : ` In ${year - 1}: ${facts(before[then], then + 1)}. ${change >= 0 ? 'Gained' : 'Lost'} ${Math.abs(change)} points.`
+    }`
+  })
+}
+
+/** Direct record of one driver against another. Races count when both finished. */
+function headToHead(rounds: RoundResult[], a: string, b: string) {
+  const out = { quali: { won: 0, total: 0 }, race: { won: 0, total: 0 } }
+  for (const entry of rounds) {
+    const quali = [a, b].map((code) => entry.qualifyingResults.find((result) => result.driverCode === code))
+    const race = [a, b].map((code) => entry.results.find((result) => result.driverCode === code))
+    if (quali[0] && quali[1]) {
+      out.quali.total += 1
+      if (quali[0].position < quali[1].position) out.quali.won += 1
+    }
+    if (race[0] && race[1] && finished(race[0]) && finished(race[1])) {
+      out.race.total += 1
+      if (race[0].position < race[1].position) out.race.won += 1
+    }
+  }
+  return out
 }
 
 export async function compareDriversSeason(args: ToolArgs): Promise<string> {
@@ -178,6 +201,8 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
       let teamId: string | null = null
       const quali = { won: 0, total: 0 }
       const race = { won: 0, total: 0 }
+      const mates = new Set<string>()
+      const mateQualifying: number[] = []
 
       for (const entry of rounds) {
         const own = entry.results.find((result) => result.driverCode === code)
@@ -196,7 +221,9 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
         const mateQuali = entry.qualifyingResults.find(
           (result) => result.driverCode !== code && team && result.teamId === team,
         )
+        if (mate) mates.add(mate.driverCode)
         if (ownQuali && mateQuali) {
+          mateQualifying.push(mateQuali.position)
           quali.total += 1
           if (ownQuali.position < mateQuali.position) quali.won += 1
           const gap = qualifyingGap(ownQuali, mateQuali)
@@ -223,6 +250,8 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
         quali,
         gap: median(gaps),
         race,
+        mates: Array.from(mates).join(' and '),
+        mateQualifying: round(mean(mateQualifying), 1),
         share: teamPoints ? Math.round((points / teamPoints) * 100) : null,
       }
     })
@@ -246,22 +275,26 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
     { name: 'average qualifying position', value: (row) => row.qualifying, better: 'lower' },
     { name: "share of the team's points", value: (row) => row.share, better: 'higher', format: (value) => `${value}%` },
   ]
-  if (rows.length === 2 && rows[0].teamId === rows[1].teamId) {
+  if (rows.length === 2) {
+    const direct = headToHead(rounds, rows[0].code, rows[1].code)
+    const won = (record: { won: number; total: number }) => (row: Row) => (row === rows[0] ? record.won : record.total - record.won)
     versus.push(
-      { name: 'qualifying head to head', value: (row) => row.quali.won, better: 'higher' },
-      { name: 'race head to head when both finished', value: (row) => row.race.won, better: 'higher' },
-      { name: 'typical qualifying lap', value: (row) => row.gap, better: 'lower', format: (value) => pace(value)! },
+      { name: 'qualifying against each other', value: won(direct.quali), better: 'higher' },
+      { name: 'races against each other when both finished', value: won(direct.race), better: 'higher' },
     )
+    if (rows[0].teamId === rows[1].teamId) {
+      versus.push({ name: 'typical qualifying lap', value: (row) => row.gap, better: 'lower', format: (value) => pace(value)! })
+    }
   }
   return [
     `Drivers, ${span}, in championship points order. Points include sprints; wins, podiums and DNFs are Grands Prix only.`,
-    "The vs_mate columns compare each driver with the teammate in the same car, the fairest measure of the driver. quali and race are the driver's own head to head record (races count when both finished); pace is the typical qualifying gap. share_% = share of the team's points. avg_finish counts finishes only.",
+    "The vs_mate columns are only against the teammate named in mate, never against another driver in the table. That is the fairest measure of a driver. quali and race are the driver's own head to head record (races count when both finished); pace is the typical qualifying gap. share_% = share of the team's points. avg_finish counts finishes only.",
     missing.length ? `Did not race in this span: ${missing.map(driverLabel).join(', ')}.` : '',
     table(
-      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'quali_vs_mate', 'pace_vs_mate', 'race_vs_mate', 'share_%'],
+      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'mate', 'mate_avg_quali', 'quali_vs_mate', 'pace_vs_mate', 'race_vs_mate', 'share_%'],
       rows.slice(0, 24).map((row) => [
         driverLabel(row.code), teamLabel(row.teamId, year), row.points, row.wins, row.poles, row.podiums, row.starts, row.dnfs,
-        row.finish, row.qualifying, record(row.quali), pace(row.gap), record(row.race), row.share,
+        row.finish, row.qualifying, row.mates, row.mateQualifying, record(row.quali), pace(row.gap), record(row.race), row.share,
       ]),
     ),
     ...(rows.length === 2 ? versusLines(rows[0], rows[1], (row) => driverLabel(row.code), versus) : []),
@@ -441,28 +474,10 @@ export async function driverResults(args: ToolArgs): Promise<string> {
   ]
   if (codes.length === 2) {
     const [a, b] = codes
-    let quali = 0
-    let qualiTotal = 0
-    let race = 0
-    let raceTotal = 0
-    for (const entry of rounds) {
-      const find = (code: string) => ({
-        race: entry.results.find((result) => result.driverCode === code),
-        quali: entry.qualifyingResults.find((result) => result.driverCode === code),
-      })
-      const [ra, rb] = [find(a), find(b)]
-      if (ra.quali && rb.quali) {
-        qualiTotal += 1
-        if (ra.quali.position < rb.quali.position) quali += 1
-      }
-      if (ra.race && rb.race && finished(ra.race) && finished(rb.race)) {
-        raceTotal += 1
-        if (ra.race.position < rb.race.position) race += 1
-      }
-    }
+    const direct = headToHead(rounds, a, b)
     const tally = (won: number, total: number) =>
       won * 2 === total ? `level at ${won}-${total - won}` : won * 2 > total ? `${driverLabel(a)} ahead ${won}-${total - won}` : `${driverLabel(b)} ahead ${total - won}-${won}`
-    lines.push(`Head to head: qualifying, ${tally(quali, qualiTotal)}. Races both finished, ${tally(race, raceTotal)}.`)
+    lines.push(`${driverLabel(a)} against ${driverLabel(b)}: qualifying, ${tally(direct.quali.won, direct.quali.total)}. Races both finished, ${tally(direct.race.won, direct.race.total)}.`)
   }
   return lines.join('\n')
 }
