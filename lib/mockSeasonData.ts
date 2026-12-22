@@ -22,6 +22,7 @@ import { isDatabaseEnabled } from './db'
 import { loadCalendarRoundsFromDatabase, loadSessionPayloadFromDatabase } from './databaseData'
 import { isParquetEnabled, loadSessionPayloadFromParquet, ParquetNotFoundError } from './parquetData'
 import { getCalendarForYear } from './calendarData'
+import { normalizeRaceStatus } from './raceStatus'
 import { sessionMatchesRound } from './sessionEventGuard'
 import fs from 'fs'
 import path from 'path'
@@ -319,7 +320,7 @@ function extractRaceResults(
         teamId,
         points: result.points,
         lapsCompleted: result.lapsCompleted || 0,
-        status: result.status as RaceResultEntry['status'],
+        status: normalizeRaceStatus(result.status),
         fastestLap: hasFastestLap,
         gridPosition: result.gridPosition || 0,
       }
