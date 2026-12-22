@@ -8,9 +8,13 @@ from typing import Any, Dict, Iterable, List, Sequence, Set
 
 from .config import PipelineConfig
 from .corners import (
+    LONG_DROPOUT_S,
     assign_track_corners,
     calculate_corner_metrics,
+    correct_dropout_distance,
     detect_corners,
+    dropout_seconds,
+    find_dropouts,
     resample_to_common_distance,
 )
 from .fetch import FetchResult
@@ -133,6 +137,28 @@ def scale_track_corners(
     return scaled
 
 
+def clean_lap_length(session: Any, laps_df: pd.DataFrame) -> float | None:
+    """
+    Median measured length of the session's laps without a long telemetry dropout,
+    or None when there are fewer than three. Measured the same way as every other
+    lap, so it carries the same small bias against the official track length.
+    """
+    lengths = []
+    for _, row in laps_df.iterrows():
+        match = session.laps[(session.laps["Driver"] == row["Driver"]) & (session.laps["LapNumber"] == row["LapNumber"])]
+        if match.empty:
+            continue
+        try:
+            telemetry = match.iloc[0].get_car_data().add_distance()
+        except Exception:
+            continue
+        if telemetry is None or telemetry.empty:
+            continue
+        if dropout_seconds(telemetry, find_dropouts(telemetry)) < LONG_DROPOUT_S:
+            lengths.append(float(telemetry["Distance"].max()))
+    return float(pd.Series(lengths).median()) if len(lengths) >= 3 else None
+
+
 def process_session_corners(
     session: Any,
     laps_df: pd.DataFrame,
@@ -228,6 +254,8 @@ def process_session_corners(
     # Process each valid lap
     total_laps_to_process = len(valid_laps)
     processed_count = 0
+    typical_length: float | None = None
+    typical_length_known = False
     start_time = time.time()
     
     print(f"[process_session_corners] Processing {total_laps_to_process} laps...", flush=True)
@@ -291,6 +319,18 @@ def process_session_corners(
                 sys.stdout.flush()
                 continue
 
+            # The car's feed can freeze for seconds at a time. Put the rest of
+            # the lap back in place, and leave out the corners inside.
+            dropouts = find_dropouts(telemetry)
+            if dropout_seconds(telemetry, dropouts) >= LONG_DROPOUT_S:
+                if not typical_length_known:
+                    typical_length = clean_lap_length(session, valid_laps)
+                    typical_length_known = True
+                if typical_length:
+                    telemetry = correct_dropout_distance(telemetry, dropouts, typical_length)
+            lap_distance = telemetry["Distance"].to_numpy(dtype=float)
+            dropout_ranges = [(float(lap_distance[a]), float(lap_distance[b])) for a, b in dropouts]
+
             # Resample to uniform grid
             resample_start = time.time()
             telemetry_resampled = resample_to_common_distance(telemetry, step=2.0)
@@ -331,7 +371,7 @@ def process_session_corners(
             lap_length = float(telemetry["Distance"].max()) if "Distance" in telemetry else None
             official = fastf1_corners or scale_track_corners(track_corners, track_length, lap_length)
             if official:
-                corner_metrics = assign_track_corners(telemetry_resampled, detected, official, lap_number)
+                corner_metrics = assign_track_corners(telemetry_resampled, detected, official, lap_number, dropout_ranges)
                 if fastf1_corners and track_corners:
                     types = {c.get("number"): c.get("type", "medium") for c in track_corners}
                     for m in corner_metrics:

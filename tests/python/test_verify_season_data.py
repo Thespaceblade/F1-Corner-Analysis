@@ -187,6 +187,7 @@ def test_check_sessions_and_standings(data_dir):
     assert ("R2 saudi-arabia Q", "session file is not valid JSON") in errors
     warnings = {(i["where"], i["detail"]) for i in report.items if i["severity"] == "warning"}
     assert ("R2 saudi-arabia R", "no lap data") in warnings
+    assert ("R1 bahrain Q", "no qualifying times for any driver") in warnings
 
     standings = verify.Report()
     verify.check_standings(2024, ref, rebuilt, standings)
@@ -216,3 +217,25 @@ def test_render_markdown_summarises_by_year():
     assert "| 2024 | 1 | 0 |" in text
     assert "| 2025 | 0 | 1 |" in text
     assert "| error | R1 VER | points 18 vs 25 |" in text
+
+
+def test_season_cache_starts_leave_out_drivers_who_did_not_start(data_dir):
+    ref = {
+        "schedule": [{}, {}],
+        "results": {1: {"Results": [official("VER", 1, 25), official("NOR", 2, 18, constructor="mclaren")]},
+                    2: {"Results": [official("VER", 1, 25), official("NOR", 20, 0, status="Did not start", constructor="mclaren")]}},
+        "qualifying": {},
+        "driverStandings": [{"Driver": {"code": "VER"}, "points": "50", "position": "1"},
+                            {"Driver": {"code": "NOR"}, "points": "18", "position": "2"}],
+        "constructorStandings": [{"Constructor": {"constructorId": "red_bull"}, "points": "50", "position": "1"}],
+    }
+    cache = {"completedRaces": 2, "totalRaces": 2, "isSeasonComplete": True,
+             "champion": {"driver": "VER", "constructor": "red-bull"},
+             "drivers": {"VER": {"totalPoints": 50, "raceWins": 2, "podiums": 2, "polePositions": 0, "raceStarts": 2},
+                         "NOR": {"totalPoints": 18, "raceWins": 0, "podiums": 1, "polePositions": 0, "raceStarts": 1}},
+             "teams": {"red-bull": {"totalPoints": 50}}}
+    (data_dir / "season-cache").mkdir()
+    (data_dir / "season-cache" / "2024.json").write_text(json.dumps(cache))
+    report = verify.Report()
+    verify.check_season_cache(2024, ref, report, NOW)
+    assert report.items == []

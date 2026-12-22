@@ -19,6 +19,7 @@ from fastf1_pipeline import (
     resample_to_common_distance,
 )
 from fastf1_pipeline import transforms
+from fastf1_pipeline.corners import correct_dropout_distance, find_dropouts
 
 
 def lap_with_two_corners() -> pd.DataFrame:
@@ -125,6 +126,59 @@ def test_assign_track_corners_splits_a_shared_zone_between_corners():
     assert t1["apexDistance"] < t2["apexDistance"]
     assert t1["exitDistance"] == t2["entryDistance"]  # fastest point between the two apexes
     assert t1["entrySpeed"] == pytest.approx(300.0, abs=1)
+
+
+def _raw_telemetry(lap, freeze=None, drop=None):
+    """What the car sends for ``lap``: 4 samples a second, distance from speed.
+    ``freeze`` repeats one reading for a (from, to) time range, ``drop`` skips it."""
+    from fastf1_pipeline.openf1 import TelemetryFrame
+
+    t = np.arange(0.0, float(lap["Time_s"].iloc[-1]), 0.25)
+    speed = np.interp(t, lap["Time_s"], lap["Speed"])
+    rpm = 10000.0 + np.arange(len(t))  # engine speed never holds still
+    if freeze:
+        held = (t >= freeze[0]) & (t < freeze[1])
+        speed[held], rpm[held] = speed[held][0], rpm[held][0]
+    tel = pd.DataFrame({"Time": pd.to_timedelta(t, unit="s"), "Speed": speed, "RPM": rpm})
+    if drop:
+        tel = tel[(t <= drop[0]) | (t >= drop[1])].reset_index(drop=True)
+    return TelemetryFrame(tel).add_distance()
+
+
+def test_find_dropouts_sees_frozen_and_missing_samples():
+    lap = _lap([(1000.0, 90.0, 120.0), (2200.0, 150.0, 100.0)])
+    assert find_dropouts(_raw_telemetry(lap)) == []
+    for broken in (_raw_telemetry(lap, freeze=(10.0, 14.0)), _raw_telemetry(lap, drop=(10.0, 14.0))):
+        ((a, b),) = find_dropouts(broken)
+        times = broken["Time"].dt.total_seconds()
+        assert times[a] == pytest.approx(10.0, abs=0.25) and times[b] == pytest.approx(14.0, abs=0.25)
+
+
+def test_frozen_feed_loses_its_corner_and_keeps_the_rest_in_place():
+    lap = _lap([(1000.0, 90.0, 120.0), (2200.0, 150.0, 100.0)])
+    clean = _raw_telemetry(lap)
+    start = float(np.interp(700.0, lap["Distance"], lap["Time_s"]))
+    end = float(np.interp(1300.0, lap["Distance"], lap["Time_s"]))
+    frozen = _raw_telemetry(lap, freeze=(start, end))
+    length = float(clean["Distance"].max())
+    assert frozen["Distance"].max() - length > 200  # the straight's speed held through the corner
+
+    dropouts = find_dropouts(frozen)
+    fixed = correct_dropout_distance(frozen, dropouts, length)
+    assert fixed["Distance"].max() == pytest.approx(length)
+    dist = fixed["Distance"].to_numpy()
+    grid = resample_to_common_distance(fixed, step=2.0)
+    zones = detect_corners(grid["Speed"], grid["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    out = assign_track_corners(grid, zones, TRACK, 1, [(dist[a], dist[b]) for a, b in dropouts])
+    assert [c["cornerNumber"] for c in out] == [2, 3]  # turn 1 was never measured
+    assert out[1]["apexSpeed"] == pytest.approx(150.0, abs=3)
+
+
+def test_correct_dropout_distance_refuses_an_impossible_speed():
+    lap = _lap([(1000.0, 90.0, 120.0)])
+    frozen = _raw_telemetry(lap, freeze=(10.0, 12.0))
+    out = correct_dropout_distance(frozen, find_dropouts(frozen), 9000.0)
+    assert out["Distance"].tolist() == frozen["Distance"].tolist()
 
 
 def test_assign_track_corners_without_track_data():

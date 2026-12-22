@@ -28,6 +28,10 @@ on:
         description: "Only these round numbers, space separated (blank = all finished rounds)"
         required: false
         default: ""
+      sessions:
+        description: "Only these session codes, e.g. Q (blank = qualifying and race; sprint sessions are always added)"
+        required: false
+        default: ""
       force:
         description: "Re-fetch sessions that already look fine"
         type: boolean
@@ -96,6 +100,7 @@ jobs:
         env:
           IN_YEARS: ${{ inputs.years }}
           IN_ROUNDS: ${{ inputs.rounds }}
+          IN_SESSIONS: ${{ inputs.sessions }}
           IN_FORCE: ${{ inputs.force }}
         run: |
           # Digits and spaces only, so the values are safe to pass on.
@@ -104,6 +109,9 @@ jobs:
           [ -z "${years// }" ] && years="$(date -u +%Y)"
           echo "fetch=$years" >> "$GITHUB_OUTPUT"
           [ -n "${rounds// }" ] && echo "rounds=--rounds $rounds" >> "$GITHUB_OUTPUT"
+          # Capital letters and spaces only, for the same reason.
+          sessions="$(echo "$IN_SESSIONS" | tr -cd 'A-Z ')"
+          [ -n "${sessions// }" ] && echo "sessions=--sessions $sessions" >> "$GITHUB_OUTPUT"
           [ "$IN_FORCE" = "true" ] && echo "force=--force" >> "$GITHUB_OUTPUT"
           echo "Fetching seasons: $years ${rounds:+(rounds $rounds)}"
 
@@ -116,7 +124,7 @@ jobs:
           set +e
           python scripts/data_fetching/backfill_seasons.py \
             --years ${{ steps.seasons.outputs.fetch }} \
-            ${{ steps.seasons.outputs.rounds }} ${{ steps.seasons.outputs.force }} \
+            ${{ steps.seasons.outputs.rounds }} ${{ steps.seasons.outputs.sessions }} ${{ steps.seasons.outputs.force }} \
             --source openf1 \
             --summary-json "$WORK/summary.json"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
