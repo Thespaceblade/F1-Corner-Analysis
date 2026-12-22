@@ -136,11 +136,13 @@ export async function compareCars(args: ToolArgs): Promise<string> {
   const label = (row: Car) => teamLabel(row.teamId, year)
   const wanted = Array.isArray(args.teams) ? args.teams.map((team) => resolveTeam(team, year)) : []
   const pair = wanted.map((teamId) => rows.find((row) => row.teamId === teamId)).filter((row): row is Car => Boolean(row))
+  const mostDnfs = [...rows].sort((a, b) => b.dnfs - a.dnfs).slice(0, 3)
   return [
     `Cars, ${span}. Points include sprints; the other counts are Grands Prix only. DNFs include crashes.`,
     "Raw qualifying pace = the quicker car's typical gap to the fastest time of qualifying (0% = usually fastest). It is the cleanest measure of the car.",
     `Corner speed = minimum speed against the field average. Tyre wear = time lost per lap of tyre age against rivals, negative is better. Both cover the whole ${year} season.`,
     ...(await yearOnYear(year, rows)),
+    `Most DNFs, worst first: ${mostDnfs.map((row) => `${label(row)} ${row.dnfs}`).join(', ')}.`,
     ...(pair.length === 2
       ? versusLines(pair[0], pair[1], label, metrics)
       : rankLines(pair.length ? pair : rows, label, metrics.filter((metric) => !['Points', 'Wins', 'Poles'].includes(metric.name)))),
@@ -292,6 +294,14 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
     { name: 'average qualifying position', value: (row) => row.qualifying, better: 'lower' },
     { name: "share of the team's points", value: (row) => row.share, better: 'higher', format: (value) => `${value}%` },
   ]
+  const share = (value: { won: number; total: number }) => (value.total ? Math.round((value.won / value.total) * 100) : null)
+  const field: Metric<Row>[] = [
+    { name: 'Average qualifying position', value: (row) => row.qualifying, better: 'lower' },
+    { name: 'Poles', value: (row) => row.poles, better: 'higher' },
+    { name: 'Average finish', value: (row) => row.finish, better: 'lower' },
+  ]
+  const full = rows.filter((row) => row.starts * 2 >= rounds.length)
+  const pointless = full.filter((row) => row.points === 0).sort((a, b) => (b.finish ?? 99) - (a.finish ?? 99))
   if (rows.length === 2) {
     const direct = headToHead(rounds, rows[0].code, rows[1].code)
     const won = (record: { won: number; total: number }) => (row: Row) => (row === rows[0] ? record.won : record.total - record.won)
@@ -299,7 +309,12 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
       { name: 'qualifying against each other', value: won(direct.quali), better: 'higher' },
       { name: 'races against each other when both finished', value: won(direct.race), better: 'higher' },
     )
-    if (rows[0].teamId === rows[1].teamId) {
+    if (rows[0].teamId !== rows[1].teamId) {
+      versus.push(
+        { name: 'share of qualifying sessions won against their own teammates', value: (row) => share(row.quali), better: 'higher', format: (value) => `${value}%` },
+        { name: 'share of races won against their own teammates', value: (row) => share(row.race), better: 'higher', format: (value) => `${value}%` },
+      )
+    } else {
       versus.push({ name: 'typical qualifying lap', value: (row) => row.gap, better: 'lower', format: (value) => pace(value)! })
     }
   }
@@ -316,7 +331,15 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
     ),
     "Against the teammate in the same car, the fairest measure of a driver. Each line is the first driver's own record; races count when both finished.",
     ...rows.filter((row) => row.mates).map(againstMate),
+    ...(rows.length > 2 ? [] : rows.flatMap((row) =>
+      beat.includes(row)
+        ? [`${driverLabel(row.code)} beat the teammate in both, so on this record is not overrated.`]
+        : lost.includes(row)
+          ? [`${driverLabel(row.code)} lost to the teammate in both, so on this record the answer to "overrated?" is yes.`]
+          : [])),
     ...(wanted.length ? [] : [
+      ...rankLines(full, (row) => driverLabel(row.code), field).map((text) => text.split(', ').slice(0, 6).join(', ')),
+      pointless.length ? `Scored no points all season, worst average finish first: ${pointless.map((row) => `${driverLabel(row.code)} ${row.finish}`).join(', ')}.` : '',
       `Beat the teammate in both qualifying and races (candidates for underrated), by points: ${names(beat)}.`,
       `Lost to the teammate in both qualifying and races (candidates for overrated), by points: ${names(lost)}.`,
       'Every other driver split the two or met the teammate too rarely to judge.',
@@ -371,6 +394,7 @@ export function titleStory(season: SeasonData): string[] {
     }
   }
   const lines = [
+    `The lead changed hands ${spells.length - 1} times${spells.length > 1 ? `, after rounds ${spells.slice(1).map((spell) => spell.from).join(' and ')}` : ''}.`,
     `Points leader: ${spells.map((spell) => `${driverLabel(spell.code)} ${spell.from === spell.to ? `after round ${spell.from}` : `after rounds ${spell.from} to ${spell.to}`}`).join(', then ')}. Nobody else led at any point.`,
   ]
   if (biggest) {

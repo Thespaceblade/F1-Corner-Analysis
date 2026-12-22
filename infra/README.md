@@ -21,7 +21,10 @@ The app scales to zero when idle, so the first request after a quiet period is a
 
 ## Chatbot model (Azure OpenAI)
 
-Resource `aoai-f1-corner-analysis`, deployment `gpt-4.1-mini` (GlobalStandard, 20K tokens/min).
+Resource `aoai-f1-corner-analysis`, deployment `gpt-4.1-mini` (GlobalStandard, 100K tokens/min; the
+subscription allows 200K).
+Azure retires this model on April 14, 2027. As of December 2026 the subscription has 0 quota for every
+newer chat model, so a replacement needs a quota request first.
 No API key: the Container App's managed identity has "Cognitive Services OpenAI User" on the resource.
 The app reads `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_DEPLOYMENT`.
 

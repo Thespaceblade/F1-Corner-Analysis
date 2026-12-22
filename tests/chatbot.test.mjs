@@ -3,7 +3,7 @@ import { answerQuestion, parseReply } from '../lib/chatbot/agent.ts'
 import { buildSystemPrompt } from '../lib/chatbot/prompts.ts'
 import { runTool, toolDefinitions } from '../lib/chatbot/tools/index.ts'
 import { qualifyingGap } from '../lib/chatbot/tools/season.ts'
-import { fastestLapCorners, joinGroups } from '../lib/chatbot/tools/session.ts'
+import { dropMisplaced, fastestLapCorners, joinGroups } from '../lib/chatbot/tools/session.ts'
 import { cornerGroups, findRound, resolveDriver } from '../lib/chatbot/tools/shared.ts'
 import season from '../public/data/season-cache/2025.json'
 
@@ -134,6 +134,21 @@ await check('turns too close to separate are read as one corner', () => {
   assert.equal(groups.flat().length, 19)
   const joined = joinGroups(new Map([[9, { min: 150 }], [10, { min: 101 }], [11, { min: 90 }]]), [[9], [10, 11]])
   assert.deepEqual([...joined].map(([number, pass]) => [number, pass.min]), [[9, 150], [10, 90]])
+})
+
+await check('a straight read as a corner is dropped', () => {
+  const drivers = [[4800, 96], [4810, 95], [4795, 97], [4930, 279]].map(([apex, min]) => new Map([[16, { apex, min }]]))
+  dropMisplaced(drivers)
+  assert.deepEqual(drivers.map((corners) => corners.has(16)), [true, true, true, false])
+})
+
+await check('season tools answer the questions the model got wrong', async () => {
+  const text = async (name, args) => (await call(name, args)).content
+  assert.match(await text('compare_cars', { year: 2026 }), /^Most DNFs, worst first: Aston Martin 23, Cadillac 17/m)
+  assert.match(await text('compare_drivers', { year: 2026, drivers: ['ANT', 'VER'] }), /^Max Verstappen \(VER\) is better on: .*won against their own teammates \(70% against 57%\).*\(100% against 74%\)/m)
+  assert.match(await text('compare_drivers', { year: 2026, drivers: ['Russell'] }), /Russell \(RUS\) lost to the teammate in both/)
+  assert.match(await text('compare_drivers', { year: 2026 }), /Scored no points all season, worst average finish first: Valtteri Bottas/)
+  assert.match(await text('season_summary', { year: 2025 }), /The lead changed hands 2 times, after rounds 5 and 20\./)
 })
 
 await check('qualifying gaps use the last segment both drivers set a time in', () => {

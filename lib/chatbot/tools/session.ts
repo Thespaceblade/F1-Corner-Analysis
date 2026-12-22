@@ -23,6 +23,7 @@ import {
   resolveRound,
   resolveYear,
   round,
+  signed,
   table,
   ToolInputError,
   turnCount,
@@ -165,7 +166,7 @@ export async function sessionPace(args: ToolArgs): Promise<string> {
     .join('\n')
 }
 
-type CornerPass = { min: number; entry: number; exit: number; braking: number }
+type CornerPass = { min: number; entry: number; exit: number; braking: number; apex?: number }
 
 /**
  * One reading per corner for a lap. Some corners are split into several
@@ -178,10 +179,26 @@ function cornersOnLap(records: CornerMetrics[], lapNumber: number): Map<number, 
     const min = record.minSpeed ?? record.apexSpeed
     const known = out.get(record.cornerNumber)
     if (min > 0 && (!known || min < known.min)) {
-      out.set(record.cornerNumber, { min, entry: record.entrySpeed, exit: record.exitSpeed, braking: record.brakingDistance })
+      out.set(record.cornerNumber, { min, entry: record.entrySpeed, exit: record.exitSpeed, braking: record.brakingDistance, apex: record.apexDistance })
     }
   }
   return out
+}
+
+/** A reading taken this far from where the field took the corner is of another piece of track. */
+const MAX_APEX_OFFSET_M = 60
+
+/** Remove misplaced readings, such as a straight measured as a corner. Changes the maps it is given. */
+export function dropMisplaced(drivers: Array<Map<number, CornerPass>>): void {
+  const numbers = new Set(drivers.flatMap((corners) => Array.from(corners.keys())))
+  for (const number of numbers) {
+    const usual = median(drivers.flatMap((corners) => corners.get(number)?.apex ?? []))
+    if (usual === null) continue
+    for (const corners of drivers) {
+      const apex = corners.get(number)?.apex
+      if (apex !== undefined && Math.abs(apex - usual) > MAX_APEX_OFFSET_M) corners.delete(number)
+    }
+  }
 }
 
 /** Join turns that telemetry cannot tell apart, under the number of the first. */
@@ -211,8 +228,8 @@ export function fastestLapCorners(payload: SessionPayload): Map<string, { lap: S
 export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   const wanted = resolveDrivers(args.drivers)
   const asked = args.corner ? Number(args.corner) : null
-  // Asking about one corner still loads the field, so the answer can say where a driver ranks.
-  const { payload, title, turns, groups } = await openSession(args, { corners: true, drivers: asked ? undefined : wanted })
+  // Always loads the field: it shows where a driver ranks and which readings are misplaced.
+  const { payload, title, turns, groups } = await openSession(args, { corners: true })
   const byDriver = fastestLapCorners(payload)
   if (!byDriver.size) throw new ToolInputError(`No corner telemetry for the ${title}.`)
   // Sessions processed before the December 2026 corner fix number every detected
@@ -221,6 +238,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   if (turns && highest > turns) {
     throw new ToolInputError(`Corner data for the ${title} is not matched to official turn numbers yet, so it cannot be used.`)
   }
+  dropMisplaced(Array.from(byDriver.values(), (entry) => entry.corners))
   for (const entry of byDriver.values()) entry.corners = joinGroups(entry.corners, groups)
   const groupOf = (number: number) => groups.find((group) => group.includes(number)) ?? [number]
   const name = (number: number) => groupOf(number).join('-')
@@ -287,8 +305,14 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   }
   if (wanted.length) throw new ToolInputError(missingLine)
 
+  const medians = new Map(numbers.map((number) => [number, median(Array.from(byDriver.values()).flatMap((entry) => entry.corners.get(number)?.min ?? []))]))
+  const overall = Array.from(byDriver)
+    .map(([code, entry]) => ({ code, corners: entry.corners.size, gap: mean(Array.from(entry.corners, ([number, pass]) => pass.min - medians.get(number)!)) }))
+    // A driver with several corners missing is not comparable.
+    .filter((row) => row.corners >= numbers.length * 0.8)
   return [
     `${intro} Fastest three per corner.`,
+    `${rankLines(overall, (row) => driverLabel(row.code), [{ name: 'Quickest through the corners overall (average gap to the field median)', value: (row) => row.gap, better: 'higher', format: (value) => `${signed(value, 1)} km/h` }])[0]}. This is the answer to who was quickest in the corners.`,
     table(
       ['corner', 'first', 'second', 'third', 'field_median'],
       numbers.map((number) => {
@@ -298,7 +322,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
             return pass ? [{ code, min: pass.min }] : []
           })
           .sort((a, b) => b.min - a.min)
-        const top = [0, 1, 2].map((index) => ranked[index] && `${ranked[index].code} ${round(ranked[index].min, 1)}`)
+        const top = [0, 1, 2].map((index) => ranked[index] && `${driverLabel(ranked[index].code)} ${round(ranked[index].min, 1)}`)
         return [name(number), ...top, round(median(ranked.map((row) => row.min)), 1)]
       }),
     ),

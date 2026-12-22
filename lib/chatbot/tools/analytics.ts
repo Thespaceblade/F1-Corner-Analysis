@@ -82,7 +82,7 @@ export async function tyreWear(args: ToolArgs): Promise<string> {
   const year = resolveYear(args.year)
   const file = await readAnalytics<TyresFile>('tyres.json')
   if (!file) throw new ToolInputError('Tyre analysis is not available.')
-  const intro = 'Tyre degradation from green flag race laps, fuel corrected, in seconds lost per lap of tyre age.'
+  const intro = 'Tyre degradation from green flag race laps, fuel corrected, in seconds lost per lap of tyre age. This is how fast a tyre loses time. It has no stint lengths, so it cannot say which tyre lasted longest; say that and give the wear rate instead.'
   if (args.round) {
     const info = resolveRound(year, args.round)
     const rows = file.byRace.filter((row) => row.year === year && row.roundNumber === info.round)
