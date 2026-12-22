@@ -1,6 +1,6 @@
 # Data verification
 
-Run at 2026-12-21 14:43 UTC against the Jolpica F1 API.
+Run at 2026-12-22 20:21 UTC against the Jolpica F1 API.
 
 | Season | Errors | Warnings |
 |---|---|---|
