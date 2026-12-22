@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo } from 'react'
 import { SeasonData } from '../../../lib/seasonTypes'
 import CustomSelect from '../../CustomSelect'
 
@@ -9,23 +9,21 @@ type TrackByTrackAnalysisProps = {
   selectedDrivers?: string[]
 }
 
+/** The data stores 999 when a driver set no qualifying position. */
+const NO_POSITION = 999
+
 export default function TrackByTrackAnalysis({ 
   seasonData, 
   selectedDrivers = [] 
 }: TrackByTrackAnalysisProps) {
   const driverCodes = Object.keys(seasonData.drivers).sort()
   
-  // Use toolbar-selected driver if available, otherwise use first driver
-  const defaultDriver = selectedDrivers.length > 0 ? selectedDrivers[0] : (driverCodes[0] ?? '')
+  // Start on the user's saved driver when they raced this season, otherwise the points leader.
+  const leader = Object.values(seasonData.drivers).sort((a, b) => b.totalPoints - a.totalPoints)[0]
+  const defaultDriver =
+    selectedDrivers.find((code) => driverCodes.includes(code)) ?? leader?.driverCode ?? ''
   const [selectedDriver, setSelectedDriver] = useState<string>(defaultDriver)
   
-  // Update selected driver when toolbar selection changes
-  useEffect(() => {
-    if (selectedDrivers.length > 0 && !selectedDrivers.includes(selectedDriver)) {
-      setSelectedDriver(selectedDrivers[0])
-    }
-  }, [selectedDrivers, selectedDriver])
-
   const driverRounds = useMemo(() => {
     if (!selectedDriver) return []
 
@@ -52,23 +50,9 @@ export default function TrackByTrackAnalysis({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h4 className="text-sm font-semibold text-gray-200 mb-3">Track-by-Track Analysis</h4>
-        <p className="text-xs text-gray-400 mb-4">
-          Detailed race-by-race performance breakdown
-        </p>
-      </div>
-
       {/* Driver Selection */}
       <div className="max-w-xs">
-        <label className="text-xs text-gray-400 mb-2 block">
-          Select Driver
-          {selectedDrivers.length > 0 && (
-            <span className="ml-2 text-[10px] text-accent">
-              (Using toolbar selection)
-            </span>
-          )}
-        </label>
+        <label className="text-xs text-gray-400 mb-2 block">Driver</label>
         <CustomSelect
           value={selectedDriver}
           onChange={(v) => setSelectedDriver(String(v))}
@@ -100,7 +84,7 @@ export default function TrackByTrackAnalysis({
                   <td className="py-3 px-3 text-gray-400">{round.round}</td>
                   <td className="py-3 px-3 text-gray-200">{round.trackName}</td>
                   <td className="text-right py-3 px-3 text-gray-300">
-                    {round.qualiPosition ? `P${round.qualiPosition}` : 'N/A'}
+                    {round.qualiPosition && round.qualiPosition < NO_POSITION ? `P${round.qualiPosition}` : 'N/A'}
                   </td>
                   <td className="text-right py-3 px-3 font-medium">
                     <span className={

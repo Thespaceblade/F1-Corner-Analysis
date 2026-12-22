@@ -139,13 +139,6 @@ export default function TeamStandingsTable({ seasonData }: TeamStandingsTablePro
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h4 className="text-sm font-semibold text-gray-200">
-          Constructor Standings: {seasonData.year}
-        </h4>
-        <p className="text-xs text-gray-400">Sort columns · expand rows for teammate split</p>
-      </div>
-
       <div className="border border-gray-700 rounded-lg overflow-hidden backdrop-blur-sm bg-gray-800/30">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
