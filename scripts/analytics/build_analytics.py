@@ -19,7 +19,6 @@ import math
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
@@ -54,12 +53,29 @@ def _records(df: pd.DataFrame, cols: list[str]) -> list[dict]:
     return df[cols].to_dict(orient="records") if not df.empty else []
 
 
+def load_tracks() -> dict:
+    """tracks.json, for the number of official turns at each venue."""
+    return json.loads((REPO_ROOT / "public" / "data" / "tracks.json").read_text())
+
+
+def turns_at(tracks: dict, round_id: str, year: int) -> int | None:
+    """Official turns at the venue a round used that year (see venueByYear)."""
+    venue = tracks.get("venueByYear", {}).get(round_id, {}).get(str(year), round_id)
+    corners = tracks.get("tracks", {}).get(venue, {}).get("corners")
+    return max(c["number"] for c in corners) if corners else None
+
+
 def build_corners(store, years) -> dict[int, int]:
     counts = {}
+    tracks = load_tracks()
     for year in years:
         sessions, frames = [], []
         for key in store.list_sessions(years=[year], sessions=["Q"]):
-            zones = bz.session_zones(store.laps(key), store.corners(key))
+            corners = store.corners(key)
+            if not bz.matches_official_turns(corners, turns_at(tracks, key.round, key.year)):
+                print(f"  skipping {key.year} {key.round}: corners are not matched to official turns")
+                continue
+            zones = bz.session_zones(store.laps(key), corners)
             if zones.empty:
                 continue
             zones = zones.assign(year=key.year, round=key.round)
