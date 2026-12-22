@@ -233,6 +233,27 @@ def test_qualifying_results_parse_each_part(monkeypatch):
     assert row["Q1"].total_seconds() == pytest.approx(90.031)
 
 
+def test_blank_qualifying_times_are_filled_from_openf1(monkeypatch):
+    def official(number, position, code, *times):
+        return {"number": number, "position": position, "Driver": {"code": code}, "Constructor": {"name": "Team"},
+                **dict(zip(("Q1", "Q2", "Q3"), times))}
+
+    # Miami 2025: Jolpica had every driver, with "" for every time.
+    rows = [official("1", "1", "VER", "", "", ""), official("44", "2", "HAM", "1:30.500", "", ""), official("6", "3", "HAD")]
+    openf1_rows = [
+        {"driver_number": 1, "position": 2, "duration": [86.87, 86.643, 86.204]},
+        {"driver_number": 44, "position": 1, "duration": [80.0, 80.0, 80.0]},
+        {"driver_number": 6, "position": None, "duration": [None, 88.941, 88.789]},
+    ]
+    session = make_session(monkeypatch, code="Q", openf1_data={"session_result": openf1_rows},
+                           jolpica_data={"2024/1/qualifying.json": _jolpica_race("QualifyingResults", rows)})
+    session._load_results()
+    res = session.results
+    seconds = [[None if pd.isna(t) else t.total_seconds() for t in row] for row in res[["Q1", "Q2", "Q3"]].to_numpy().tolist()]
+    assert seconds == [[86.87, 86.643, 86.204], [90.5, None, None], [None, 88.941, 88.789]]
+    assert res["Position"].tolist() == [1.0, 2.0, 3.0]
+
+
 def test_sprint_qualifying_falls_back_to_openf1_session_result(monkeypatch):
     rows = [
         {"driver_number": 1, "position": 1, "duration": [90.1, 89.5, 89.0]},

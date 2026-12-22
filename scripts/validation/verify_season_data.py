@@ -7,7 +7,7 @@ Checks, per season:
   calendar   round list, names and completed/upcoming status
   coverage   every completed weekend has Q and R (plus SQ and S on sprint weekends)
   results    race and sprint finishing order, grid, points, laps, status per driver
-  quali      qualifying order per driver
+  quali      qualifying order per driver, and that the session has lap times
   standings  driver and constructor totals rebuilt from the session files
   stats      the deployed season cache (points, wins, podiums, poles, positions,
              champion) plus sanity checks for impossible values
@@ -260,9 +260,12 @@ def check_sessions(year: int, calendar: list[dict], ref: dict, report: Report) -
             elif code == "S" and sprint_ref:
                 compare_results(year, f"R{rnd} {slug} sprint", payload.get("raceResults") or [], sprint_ref["SprintResults"], report, "results")
             elif code == "Q" and quali_ref:
-                mine = {r.get("driverCode"): r.get("position") for r in payload.get("qualifyingResults") or []}
+                rows = payload.get("qualifyingResults") or []
+                mine = {r.get("driverCode"): r.get("position") for r in rows}
                 if not mine:
                     report.add(year, "quali", "warning", where, "no qualifyingResults in file")
+                elif not any(r.get(q) for r in rows for q in ("q1Time", "q2Time", "q3Time")):
+                    report.add(year, "quali", "warning", where, "no qualifying times for any driver")
                 for row in quali_ref["QualifyingResults"]:
                     code3 = row["Driver"].get("code")
                     if code3 in mine and mine[code3] != int(row["position"]):
