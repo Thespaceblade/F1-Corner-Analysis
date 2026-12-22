@@ -54,7 +54,7 @@ export default function AppShell({
             )}
           </header>
         ) : showHeader ? (
-          <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="mb-9 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
               {kicker && (
                 <p className="text-[10px] uppercase tracking-[0.18em] text-accent font-semibold">

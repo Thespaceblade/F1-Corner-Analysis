@@ -4,6 +4,8 @@ import React, { useMemo } from 'react'
 import { SessionPayload } from '../../lib/sessionDataClient'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from 'recharts'
 import { getDriverColor as getSeasonDriverColor } from '../../lib/teamData'
+import { DriverLegend } from '../formatting/DriverChartParts'
+import DriverBadge from '../formatting/DriverBadge'
 
 type StintAnalysisProps = {
   sessionData: SessionPayload
@@ -164,17 +166,14 @@ export default function StintAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Stint Analysis
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Analyze performance across stints, tyre compounds, and tyre life.
-        </p>
       </div>
 
       {/* Stint Summary Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Stint Summary
         </h4>
         <div className="overflow-x-auto">
@@ -202,7 +201,9 @@ export default function StintAnalysis({
 
                     return (
                       <tr key={`${driver}-${stintNum}`} className="border-b border-gray-800 hover:bg-gray-800/30">
-                        <td className="py-2 px-3 font-medium text-gray-200">{driver}</td>
+                        <td className="py-2 px-3 font-medium text-gray-200">
+                          <DriverBadge code={driver} year={sessionData.meta.year} size="sm" variant="badge" />
+                        </td>
                         <td className="text-right py-2 px-3 text-gray-300">{stintNum}</td>
                         <td className="text-right py-2 px-3 text-gray-300">{stint.laps.length}</td>
                         <td className="py-2 px-3">
@@ -223,7 +224,7 @@ export default function StintAnalysis({
       {/* Lap Time by Stint Chart */}
       {stintChartData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Lap Time Performance
           </h4>
           <div className="h-64">
@@ -258,10 +259,7 @@ export default function StintAnalysis({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                  iconType="line"
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Line
                     key={driver}
@@ -282,7 +280,7 @@ export default function StintAnalysis({
       {/* Tyre Life Chart */}
       {tyreDegradationData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Tyre Life
           </h4>
           <div className="h-64">
@@ -317,10 +315,7 @@ export default function StintAnalysis({
                     )
                   }}
                 />
-                <Legend 
-                  wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                  iconType="line"
-                />
+                <Legend content={<DriverLegend year={sessionData.meta.year} />} />
                 {selectedDrivers.map((driver, index) => (
                   <Line
                     key={driver}

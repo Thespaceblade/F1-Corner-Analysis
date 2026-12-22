@@ -6,6 +6,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, Cart
 import TimeDisplay from '../formatting/TimeDisplay'
 import DriverBadge from '../formatting/DriverBadge'
 import DeltaBadge from '../formatting/DeltaBadge'
+import { DriverTick } from '../formatting/DriverChartParts'
 
 type SectorTimeAnalysisProps = {
   sessionData: SessionPayload
@@ -187,17 +188,14 @@ export default function SectorTimeAnalysis({
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold text-gray-100 mb-2">
+        <h3 className="subsection-title">
           Sector Time Analysis
         </h3>
-        <p className="text-sm text-gray-400 mb-4">
-          Analyze sector times, compare drivers, and identify sector-specific strengths.
-        </p>
       </div>
 
       {/* Sector Summary Table */}
       <div className="mt-6">
-        <h4 className="text-sm font-semibold text-gray-300 mb-3">
+        <h4 className="block-title has-rule">
           Sector Time Summary
         </h4>
         <div className="overflow-x-auto">
@@ -315,7 +313,7 @@ export default function SectorTimeAnalysis({
       {/* Sector Comparison Chart */}
       {sectorChartData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Average Sector Times Comparison
           </h4>
           <div className="h-64">
@@ -324,8 +322,10 @@ export default function SectorTimeAnalysis({
                 <CartesianGrid strokeDasharray="3 3" className="chart-grid" />
                 <XAxis 
                   dataKey="driver" 
+                  tick={<DriverTick axis="x" year={sessionData.meta.year} />}
+                  interval={0}
+                  height={44}
                   stroke="#9aa4b2"
-                  tick={{ fill: '#9aa4b2', fontSize: 12 }}
                   label={{ value: 'Driver', position: 'insideBottom', offset: -5, fill: '#9aa4b2', fontSize: 12 }}
                 />
                 <YAxis 
@@ -365,7 +365,7 @@ export default function SectorTimeAnalysis({
       {/* Sector Delta Chart (for 2 drivers) */}
       {selectedDrivers.length >= 2 && sectorDeltaData.length > 0 && (
         <div className="mt-6">
-          <h4 className="text-sm font-semibold text-gray-300 mb-3">
+          <h4 className="block-title has-rule">
             Sector Delta Comparison
           </h4>
           <p className="text-xs text-gray-400 mb-4">

@@ -8,6 +8,8 @@ type StatisticsCardProps = {
   label: string
   value: string | number
   icon?: LucideIcon
+  /** Shown to the left of the value, such as a driver photo. */
+  media?: React.ReactNode
   description?: string
   trend?: 'up' | 'down' | 'neutral'
   trendValue?: string
@@ -20,6 +22,7 @@ export default function StatisticsCard({
   label,
   value,
   icon: Icon,
+  media,
   description,
   trend,
   trendValue,
@@ -77,8 +80,9 @@ export default function StatisticsCard({
       </div>
 
       {/* Value */}
-      <div className={`font-bold text-gray-100 ${valueSizeClasses[size]}`}>
-        {value}
+      <div className={`flex items-center gap-2.5 font-bold leading-tight text-gray-100 ${valueSizeClasses[size]}`}>
+        {media}
+        <span className="min-w-0">{value}</span>
       </div>
 
       {/* Description or Trend Value */}

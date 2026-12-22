@@ -5,6 +5,7 @@ import { SeasonData } from '../../../lib/seasonTypes'
 import { calculateHeadToHead } from '../../../lib/seasonAggregator'
 import CustomSelect from '../../CustomSelect'
 import { getDriverColor, getTeamById } from '../../../lib/teamData'
+import DriverAvatar from '../../formatting/DriverAvatar'
 
 type HeadToHeadComparisonProps = {
   seasonData: SeasonData
@@ -69,6 +70,7 @@ export default function HeadToHeadComparison({
     const team = teamId ? getTeamById(teamId, seasonData.year) : null
     return {
       value: code,
+      media: <DriverAvatar code={code} year={seasonData.year} size={24} />,
       label: team ? `${code} · ${team.shortName}` : code,
     }
   })
@@ -144,13 +146,19 @@ export default function HeadToHeadComparison({
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="border border-gray-700 rounded-lg p-3 bg-gray-800/20 text-sm">
-              <div className="text-xs text-gray-400 mb-1">Best / worst finish: {driver1}</div>
+              <div className="mb-1 flex items-center gap-1.5 text-xs text-gray-400">
+                <DriverAvatar code={driver1} year={seasonData.year} size={20} />
+                {driver1} best / worst finish
+              </div>
               <div className="text-gray-200">
                 {formatPosition(h2hData.driver1BestFinish)} · {formatPosition(h2hData.driver1WorsFinish)}
               </div>
             </div>
             <div className="border border-gray-700 rounded-lg p-3 bg-gray-800/20 text-sm">
-              <div className="text-xs text-gray-400 mb-1">Best / worst finish: {driver2}</div>
+              <div className="mb-1 flex items-center gap-1.5 text-xs text-gray-400">
+                <DriverAvatar code={driver2} year={seasonData.year} size={20} />
+                {driver2} best / worst finish
+              </div>
               <div className="text-gray-200">
                 {formatPosition(h2hData.driver2BestFinish)} · {formatPosition(h2hData.driver2WorstFinish)}
               </div>
@@ -159,7 +167,7 @@ export default function HeadToHeadComparison({
 
           <div className="border border-gray-700 rounded-lg overflow-hidden bg-gray-800/30">
             <div className="px-3 py-2.5 border-b border-gray-700 bg-gray-900/40">
-              <h5 className="text-sm font-semibold text-gray-200">Round-by-round</h5>
+              <h3 className="block-title">Round by round</h3>
             </div>
             <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
               <table className="w-full text-sm">
@@ -168,16 +176,28 @@ export default function HeadToHeadComparison({
                     <th className="text-left py-2.5 px-3 text-gray-400 font-semibold text-xs">Rnd</th>
                     <th className="text-left py-2.5 px-3 text-gray-400 font-semibold text-xs">Track</th>
                     <th className="text-right py-2.5 px-3 text-gray-400 font-semibold text-xs">
-                      {driver1} Q
+                      <span className="inline-flex items-center gap-1.5">
+                        <DriverAvatar code={driver1} year={seasonData.year} size={20} />
+                        {driver1} Q
+                      </span>
                     </th>
                     <th className="text-right py-2.5 px-3 text-gray-400 font-semibold text-xs">
-                      {driver2} Q
+                      <span className="inline-flex items-center gap-1.5">
+                        <DriverAvatar code={driver2} year={seasonData.year} size={20} />
+                        {driver2} Q
+                      </span>
                     </th>
                     <th className="text-right py-2.5 px-3 text-gray-400 font-semibold text-xs">
-                      {driver1} R
+                      <span className="inline-flex items-center gap-1.5">
+                        <DriverAvatar code={driver1} year={seasonData.year} size={20} />
+                        {driver1} R
+                      </span>
                     </th>
                     <th className="text-right py-2.5 px-3 text-gray-400 font-semibold text-xs">
-                      {driver2} R
+                      <span className="inline-flex items-center gap-1.5">
+                        <DriverAvatar code={driver2} year={seasonData.year} size={20} />
+                        {driver2} R
+                      </span>
                     </th>
                     <th className="text-right py-2.5 px-3 text-gray-400 font-semibold text-xs">Pts</th>
                   </tr>

@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { Medal, Target, Trophy, Zap } from 'lucide-react'
 import type { DriverSeasonStats, SeasonData } from '../../../lib/seasonTypes'
 import { getDriverColor, getDriverName, getTeamById } from '../../../lib/teamData'
-import { getDriverPhoto } from '../../../lib/driverPhotos'
 import StatisticsCard from './StatisticsCard'
 import ChampionshipProgressionChart from './ChampionshipProgressionChart'
+import SectionHeader from '../../SectionHeader'
+import DriverAvatar from '../../formatting/DriverAvatar'
 
 type SeasonOverviewProps = {
   seasonData: SeasonData
@@ -29,15 +30,6 @@ function positionColor(position: number): string {
 }
 
 const driverName = (code: string) => getDriverName(code) ?? code
-
-function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold text-gray-100">{title}</h2>
-      {action}
-    </div>
-  )
-}
 
 function LeaderCard({
   label,
@@ -158,11 +150,7 @@ export default function SeasonOverview({
   const driverCell = (code: string | null) =>
     code ? (
       <span className="flex items-center gap-2">
-        <span
-          className="h-4 w-1 shrink-0 rounded-full"
-          style={{ backgroundColor: colorOf(code) }}
-          aria-hidden="true"
-        />
+        <DriverAvatar code={code} year={year} size={28} />
         <span>{driverName(code)}</span>
       </span>
     ) : (
@@ -180,61 +168,55 @@ export default function SeasonOverview({
   )
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       {leadDriver && leadTeam && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <LeaderCard
-            label={complete ? 'World champion' : 'Drivers leader'}
-            name={driverName(leadDriver.driverCode)}
-            color={colorOf(leadDriver.driverCode)}
-            points={leadDriver.totalPoints}
-            lead={drivers[1] ? leadDriver.totalPoints - drivers[1].totalPoints : null}
-            image={
-              <div
-                className="h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-full border-2 bg-gray-800"
-                style={{ borderColor: colorOf(leadDriver.driverCode) }}
-              >
-                <img
-                  src={getDriverPhoto(leadDriver.driverCode)}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            }
-            stats={[
-              { label: 'Wins', value: leadDriver.raceWins },
-              { label: 'Podiums', value: leadDriver.podiums },
-              { label: 'Poles', value: leadDriver.polePositions },
-            ]}
-          />
-          <LeaderCard
-            label={complete ? 'Constructors champion' : 'Constructors leader'}
-            name={teamLabel(leadTeam.teamId)}
-            color={teamOf(leadTeam.teamId)?.color ?? FALLBACK_COLOR}
-            points={leadTeam.totalPoints}
-            lead={teams[1] ? leadTeam.totalPoints - teams[1].totalPoints : null}
-            image={
-              <div className="h-14 w-14 sm:h-16 sm:w-16 shrink-0">
-                <img
-                  src={teamLogo(leadTeam.teamId)}
-                  alt=""
-                  className="h-full w-full object-contain"
-                />
-              </div>
-            }
-            stats={[
-              { label: 'Wins', value: leadTeam.totalWins },
-              { label: 'Podiums', value: leadTeam.totalPodiums },
-              { label: '1-2s', value: leadTeam.oneTwo },
-            ]}
-          />
-        </div>
+        <section>
+          <SectionHeader title={complete ? 'Champions' : 'Championship leaders'} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <LeaderCard
+              label={complete ? 'World champion' : 'Drivers leader'}
+              name={driverName(leadDriver.driverCode)}
+              color={colorOf(leadDriver.driverCode)}
+              points={leadDriver.totalPoints}
+              lead={drivers[1] ? leadDriver.totalPoints - drivers[1].totalPoints : null}
+              image={
+                <DriverAvatar code={leadDriver.driverCode} year={year} size={64} />
+              }
+              stats={[
+                { label: 'Wins', value: leadDriver.raceWins },
+                { label: 'Podiums', value: leadDriver.podiums },
+                { label: 'Poles', value: leadDriver.polePositions },
+              ]}
+            />
+            <LeaderCard
+              label={complete ? 'Constructors champion' : 'Constructors leader'}
+              name={teamLabel(leadTeam.teamId)}
+              color={teamOf(leadTeam.teamId)?.color ?? FALLBACK_COLOR}
+              points={leadTeam.totalPoints}
+              lead={teams[1] ? leadTeam.totalPoints - teams[1].totalPoints : null}
+              image={
+                <div className="h-14 w-14 sm:h-16 sm:w-16 shrink-0">
+                  <img
+                    src={teamLogo(leadTeam.teamId)}
+                    alt=""
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              }
+              stats={[
+                { label: 'Wins', value: leadTeam.totalWins },
+                { label: 'Podiums', value: leadTeam.totalPodiums },
+                { label: '1-2s', value: leadTeam.oneTwo },
+              ]}
+            />
+          </div>
+        </section>
       )}
 
-      <div className="grid items-start gap-x-4 gap-y-8 lg:grid-cols-2">
+      <div className="grid items-start gap-x-6 gap-y-12 lg:grid-cols-2">
         <section>
-          <SectionHeading
-            title="Drivers"
+          <SectionHeader
+            title="Driver standings"
             action={openButton(`All ${drivers.length} drivers`, onOpenDrivers)}
           />
           <div className={panelClass}>
@@ -280,7 +262,7 @@ export default function SeasonOverview({
         </section>
 
         <section>
-          <SectionHeading title="Constructors" action={openButton('Team details', onOpenTeams)} />
+          <SectionHeader title="Constructor standings" action={openButton('Team details', onOpenTeams)} />
           <div className={panelClass}>
             <table className="w-full text-sm">
               <thead>
@@ -329,7 +311,7 @@ export default function SeasonOverview({
 
       {races.length > 0 && (
         <section>
-          <SectionHeading title="Race results" />
+          <SectionHeader title="Race results" />
           <div className="grid items-start lg:grid-cols-2 lg:gap-4">
             {raceColumns.map((column, columnIndex) => (
               <div
@@ -345,10 +327,10 @@ export default function SeasonOverview({
               >
                 <table className="w-full table-fixed text-sm">
                   <colgroup>
-                    <col className="w-10 sm:w-12" />
+                    <col className="w-9 sm:w-12" />
                     <col />
-                    <col className="w-[36%] sm:w-[42%]" />
-                    <col className="w-14 sm:w-16" />
+                    <col className="w-[42%] sm:w-[40%]" />
+                    <col className="w-12 sm:w-24" />
                   </colgroup>
                   <thead className={columnIndex > 0 ? 'max-lg:sr-only' : undefined}>
                     <tr className="border-b border-gray-700 bg-gray-900/50">
@@ -367,7 +349,16 @@ export default function SeasonOverview({
                         <td className="px-2 sm:px-3 tabular-nums text-gray-500">{race.round}</td>
                         <td className="px-2 sm:px-3 text-gray-300">{race.name}</td>
                         <td className="px-2 sm:px-3 font-medium text-gray-200">{driverCell(race.winner)}</td>
-                        <td className="px-2 sm:px-3 text-gray-400">{race.pole ?? 'N/A'}</td>
+                        <td className="px-2 sm:px-3 text-gray-400">
+                          {race.pole ? (
+                            <span className="flex items-center gap-1.5">
+                              <DriverAvatar code={race.pole} year={year} size={24} className="max-sm:hidden" />
+                              {race.pole}
+                            </span>
+                          ) : (
+                            'N/A'
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -380,13 +371,20 @@ export default function SeasonOverview({
 
       {records.some(({ record }) => record) && (
         <section>
-          <SectionHeading title="Season bests" />
+          <SectionHeader title="Season bests" />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {records.map(({ label, unit, icon, record }) =>
               record ? (
                 <StatisticsCard
                   key={label}
                   label={label}
+                  media={
+                    <span className="flex -space-x-2">
+                      {record.codes.map((code) => (
+                        <DriverAvatar key={code} code={code} year={year} size={36} />
+                      ))}
+                    </span>
+                  }
                   value={
                     record.codes.length === 1 ? driverName(record.codes[0]) : record.codes.join(', ')
                   }

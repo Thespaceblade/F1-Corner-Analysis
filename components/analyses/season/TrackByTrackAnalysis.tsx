@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from 'react'
 import { SeasonData } from '../../../lib/seasonTypes'
 import CustomSelect from '../../CustomSelect'
+import { getDriverName } from '../../../lib/seasonMetadata'
+import DriverAvatar from '../../formatting/DriverAvatar'
 
 type TrackByTrackAnalysisProps = {
   seasonData: SeasonData
@@ -56,7 +58,11 @@ export default function TrackByTrackAnalysis({
         <CustomSelect
           value={selectedDriver}
           onChange={(v) => setSelectedDriver(String(v))}
-          options={driverCodes.map(code => ({ value: code, label: code }))}
+          options={driverCodes.map(code => ({
+            value: code,
+            label: getDriverName(code) ?? code,
+            media: <DriverAvatar code={code} year={seasonData.year} size={24} />,
+          }))}
         />
       </div>
 

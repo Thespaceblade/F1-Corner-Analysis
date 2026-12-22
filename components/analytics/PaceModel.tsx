@@ -7,6 +7,7 @@ import {
 } from 'recharts'
 import { PaceModelFile, fetchAnalytics } from '../../lib/analyticsTypes'
 import { AXIS, GRID, LoadState, Note, SERIES_A, SERIES_B, Section, Select, StatTile, TableToggle, TooltipBox, axisProps, fmt } from './shared'
+import DriverBadge from '../formatting/DriverBadge'
 
 const METHOD_LABEL: Record<string, string> = {
   model: 'Model',
@@ -49,7 +50,7 @@ export default function PaceModel() {
 
   if (!data) {
     return (
-      <Section id="pace" kicker="Prediction" title="Qualifying pace model">
+      <Section id="pace" title="Qualifying pace model">
         <LoadState error={error} />
       </Section>
     )
@@ -61,7 +62,7 @@ export default function PaceModel() {
   const maxGap = Math.max(1, ...eventRows.map((r) => Math.max(r.gapPct, r.predModel)))
 
   return (
-    <Section id="pace" kicker="Prediction" title="Qualifying pace model">
+    <Section id="pace" title="Qualifying pace model">
       <p className="max-w-3xl text-sm text-subtext">
         Predicts each driver&apos;s qualifying gap to pole before the session, from recent driver and team
         form, last year&apos;s result at the same track and, on sprint weekends, sprint qualifying. Every
@@ -104,7 +105,7 @@ export default function PaceModel() {
       </div>
 
       <div className="mt-8">
-        <h3 className="text-sm font-semibold">Average error per weekend (% of pole time)</h3>
+        <h3 className="block-title">Average error per weekend (% of pole time)</h3>
         <div className="mb-1 mt-1 flex gap-4 text-xs text-subtext">
           <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: SERIES_A }} />Model</span>
           <span className="flex items-center gap-1.5"><span className="h-0.5 w-4" style={{ background: SERIES_B }} />Team form baseline</span>
@@ -140,7 +141,7 @@ export default function PaceModel() {
         <div className="lg:col-span-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-sm font-semibold">Predicted vs actual gap to pole (%)</h3>
+              <h3 className="block-title">Predicted vs actual gap to pole (%)</h3>
               <p className="text-xs text-subtext">
                 {selected ? `Rank correlation ${fmt(selected.modelSpearman, 2)}, average error ${fmt(selected.modelMae, 2)}%.` : ''} Dots on the line were predicted exactly.
               </p>
@@ -197,7 +198,9 @@ export default function PaceModel() {
                 {eventRows.map((r) => (
                   <tr key={r.driver} className="border-b border-border/60">
                     <td className="py-1 pr-3">P{r.actualPos}</td>
-                    <td className="pr-3">{r.driver}</td>
+                    <td className="py-1 pr-3">
+                      <DriverBadge code={r.driver} year={selected?.year} size="sm" />
+                    </td>
                     <td className="pr-3 text-right">P{r.predPos}</td>
                     <td className="pr-3 text-right">{fmt(r.predModel, 2)}%</td>
                     <td className="text-right">{fmt(r.gapPct, 2)}%</td>
@@ -209,7 +212,7 @@ export default function PaceModel() {
         </div>
 
         <div className="lg:col-span-2">
-          <h3 className="text-sm font-semibold">What drives the prediction</h3>
+          <h3 className="block-title">What drives the prediction</h3>
           <p className="mb-2 text-xs text-subtext">Permutation importance: how much the error grows (percentage points) when a feature is shuffled. Measured on the latest season.</p>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">

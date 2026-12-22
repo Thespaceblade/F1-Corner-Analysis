@@ -266,7 +266,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner home-latest-grid">
           <div className="home-latest-copy">
-            <p className="home-kicker">Jump in</p>
             <h2 className="home-section-title">Latest weekend</h2>
             <p className="home-section-lede">
               Open the most recent completed grand prix with the same year, track, and session tools used in analysis.
@@ -319,7 +318,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner">
           <header className="home-section-header">
-            <p className="home-kicker">Capabilities</p>
             <h2 className="home-section-title">What you can do here</h2>
             <p className="home-section-lede">
               FastF1-backed session data, framed on real circuit geometry so you can read a lap the way an engineer talks about it.
@@ -349,7 +347,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner">
           <header className="home-section-header">
-            <p className="home-kicker">Drivers</p>
             <h2 className="home-section-title">The {HOME_YEAR} grid</h2>
             <p className="home-section-lede">
               Open a driver for championship form and how they stack up circuit by circuit.
@@ -395,7 +392,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner">
           <header className="home-section-header">
-            <p className="home-kicker">Workflow</p>
             <h2 className="home-section-title">From calendar to corner</h2>
           </header>
 
@@ -423,7 +419,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner">
           <header className="home-section-header home-header-on-paper">
-            <p className="home-kicker home-kicker-on-paper">Two tools</p>
             <h2 className="home-section-title home-title-on-paper">Pick your depth</h2>
           </header>
 
@@ -480,7 +475,6 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
       >
         <div className="home-section-inner">
           <header className="home-section-header">
-            <p className="home-kicker">Circuits</p>
             <h2 className="home-section-title">Every track on the calendar</h2>
             <p className="home-section-lede">
               The same outlines used in analysis — street circuits to permanent high-speed layouts.

@@ -26,7 +26,7 @@ export default function AnalyticsPage() {
           </a>
         ))}
       </nav>
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-14">
         <CornerComparison years={YEARS} />
         <TyreWear years={YEARS} />
         <PaceModel />
