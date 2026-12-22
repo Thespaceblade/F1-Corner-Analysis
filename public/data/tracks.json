@@ -10,6 +10,12 @@
       "name": "Australian Grand Prix",
       "svgFile": "australia.svg",
       "lengthMeters": 5245,
+      "timingLineMeters": [
+        22.0,
+        1754.2,
+        3156.1,
+        5244.5
+      ],
       "corners": [
         {
           "number": 1,
@@ -158,6 +164,12 @@
       "name": "Chinese Grand Prix",
       "svgFile": "china.svg",
       "lengthMeters": 5412,
+      "timingLineMeters": [
+        15.3,
+        1423.9,
+        2970.4,
+        5411.8
+      ],
       "corners": [
         {
           "number": 1,
@@ -326,6 +338,12 @@
       "name": "Japanese Grand Prix",
       "svgFile": "japan.svg",
       "lengthMeters": 5799,
+      "timingLineMeters": [
+        5.3,
+        2187.4,
+        4715.2,
+        5799.0
+      ],
       "corners": [
         {
           "number": 1,
@@ -514,6 +532,12 @@
       "name": "Bahrain Grand Prix",
       "svgFile": "bahrain.svg",
       "lengthMeters": 5390,
+      "timingLineMeters": [
+        20.4,
+        1792.7,
+        3980.3,
+        5390.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -672,6 +696,12 @@
       "name": "Saudi Arabian Grand Prix",
       "svgFile": "saudi_arabia.svg",
       "lengthMeters": 6116,
+      "timingLineMeters": [
+        8.3,
+        2086.3,
+        4124.5,
+        6115.9
+      ],
       "corners": [
         {
           "number": 1,
@@ -950,6 +980,12 @@
       "name": "Miami Grand Prix",
       "svgFile": "miami.svg",
       "lengthMeters": 5368,
+      "timingLineMeters": [
+        19.4,
+        1812.1,
+        3677.1,
+        5367.8
+      ],
       "corners": [
         {
           "number": 1,
@@ -1148,6 +1184,12 @@
       "name": "Emilia Romagna Grand Prix",
       "svgFile": "imola.svg",
       "lengthMeters": 4895,
+      "timingLineMeters": [
+        9.5,
+        1780.8,
+        3383.1,
+        4895.4
+      ],
       "corners": [
         {
           "number": 1,
@@ -1346,6 +1388,12 @@
       "name": "Monaco Grand Prix",
       "svgFile": "monaco.svg",
       "lengthMeters": 3311,
+      "timingLineMeters": [
+        18.6,
+        1046.6,
+        2452.7,
+        3310.6
+      ],
       "corners": [
         {
           "number": 1,
@@ -1544,6 +1592,12 @@
       "name": "Spanish Grand Prix",
       "svgFile": "spain.svg",
       "lengthMeters": 4650,
+      "timingLineMeters": [
+        5.3,
+        1614.5,
+        3377.8,
+        4650.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -1692,6 +1746,12 @@
       "name": "Canadian Grand Prix",
       "svgFile": "canada.svg",
       "lengthMeters": 4336,
+      "timingLineMeters": [
+        5.9,
+        1080.8,
+        2481.4,
+        4336.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -1840,6 +1900,12 @@
       "name": "Austrian Grand Prix",
       "svgFile": "austria.svg",
       "lengthMeters": 4317,
+      "timingLineMeters": [
+        6.8,
+        1225.1,
+        2911.8,
+        4316.6
+      ],
       "corners": [
         {
           "number": 1,
@@ -1948,6 +2014,12 @@
       "name": "British Grand Prix",
       "svgFile": "silverstone.svg",
       "lengthMeters": 5837,
+      "timingLineMeters": [
+        11.4,
+        1823.8,
+        4253.7,
+        5837.1
+      ],
       "corners": [
         {
           "number": 1,
@@ -2136,6 +2208,12 @@
       "name": "Belgian Grand Prix",
       "svgFile": "spa.svg",
       "lengthMeters": 6979,
+      "timingLineMeters": [
+        17.9,
+        2265.4,
+        5064.0,
+        6979.0
+      ],
       "corners": [
         {
           "number": 1,
@@ -2334,6 +2412,12 @@
       "name": "Hungarian Grand Prix",
       "svgFile": "hungary.svg",
       "lengthMeters": 4362,
+      "timingLineMeters": [
+        0.4,
+        1735.6,
+        3267.4,
+        4362.1
+      ],
       "corners": [
         {
           "number": 1,
@@ -2517,6 +2601,12 @@
       "name": "Dutch Grand Prix",
       "svgFile": "netherlands.svg",
       "lengthMeters": 4297,
+      "timingLineMeters": [
+        51.7,
+        1542.2,
+        2989.0,
+        4297.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -2665,6 +2755,12 @@
       "name": "Italian Grand Prix",
       "svgFile": "monza.svg",
       "lengthMeters": 5781,
+      "timingLineMeters": [
+        27.4,
+        1924.0,
+        3731.6,
+        5781.5
+      ],
       "corners": [
         {
           "number": 1,
@@ -2783,6 +2879,12 @@
       "name": "Azerbaijan Grand Prix",
       "svgFile": "azerbaijan.svg",
       "lengthMeters": 5948,
+      "timingLineMeters": [
+        8.5,
+        1998.6,
+        3992.3,
+        5948.2
+      ],
       "corners": [
         {
           "number": 1,
@@ -2991,6 +3093,12 @@
       "name": "Singapore Grand Prix",
       "svgFile": "singapore.svg",
       "lengthMeters": 4889,
+      "timingLineMeters": [
+        7.7,
+        1632.3,
+        3429.4,
+        4889.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -3189,6 +3297,12 @@
       "name": "United States Grand Prix",
       "svgFile": "usa.svg",
       "lengthMeters": 5459,
+      "timingLineMeters": [
+        11.3,
+        1651.1,
+        3890.8,
+        5458.6
+      ],
       "corners": [
         {
           "number": 1,
@@ -3397,6 +3511,12 @@
       "name": "Mexican Grand Prix",
       "svgFile": "mexico.svg",
       "lengthMeters": 4236,
+      "timingLineMeters": [
+        4.6,
+        1910.3,
+        3361.1,
+        4236.2
+      ],
       "corners": [
         {
           "number": 1,
@@ -3575,6 +3695,12 @@
       "name": "Brazilian Grand Prix",
       "svgFile": "brazil.svg",
       "lengthMeters": 4245,
+      "timingLineMeters": [
+        16.8,
+        1234.8,
+        3126.1,
+        4245.3
+      ],
       "corners": [
         {
           "number": 1,
@@ -3733,6 +3859,12 @@
       "name": "Las Vegas Grand Prix",
       "svgFile": "las_vegas.svg",
       "lengthMeters": 6161,
+      "timingLineMeters": [
+        8.3,
+        1673.1,
+        3359.0,
+        6160.7
+      ],
       "corners": [
         {
           "number": 1,
@@ -3911,6 +4043,12 @@
       "name": "Qatar Grand Prix",
       "svgFile": "qatar.svg",
       "lengthMeters": 5379,
+      "timingLineMeters": [
+        0.6,
+        2077.6,
+        3655.7,
+        5378.6
+      ],
       "corners": [
         {
           "number": 1,
@@ -4079,6 +4217,12 @@
       "name": "Abu Dhabi Grand Prix",
       "svgFile": "abudhabi.svg",
       "lengthMeters": 5238,
+      "timingLineMeters": [
+        8.8,
+        1208.3,
+        3542.5,
+        5237.7
+      ],
       "corners": [
         {
           "number": 1,
@@ -4247,6 +4391,12 @@
       "name": "Barcelona Grand Prix",
       "svgFile": "spain.svg",
       "lengthMeters": 4642,
+      "timingLineMeters": [
+        16.4,
+        1612.8,
+        3371.3,
+        4642.4
+      ],
       "corners": [
         {
           "number": 1,
@@ -4395,6 +4545,12 @@
       "name": "Spanish Grand Prix",
       "svgFile": "madrid.svg",
       "lengthMeters": 5335,
+      "timingLineMeters": [
+        2.4,
+        1816.4,
+        3839.1,
+        5335.2
+      ],
       "corners": [
         {
           "number": 1,
@@ -4623,6 +4779,12 @@
       "name": "Bahrain Grand Prix (Sepang)",
       "svgFile": "sepang.svg",
       "lengthMeters": 5510,
+      "timingLineMeters": [
+        27.8,
+        1428.9,
+        3231.6,
+        5510.3
+      ],
       "corners": [
         {
           "number": 1,
