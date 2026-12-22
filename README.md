@@ -32,7 +32,7 @@ weekends and 181 sessions.
 
 The chatbot, found on most pages, is a Formula 1 expert with access to all of this data. Ask
 "Which car was the best this season?" or "Who was fastest through corner 8 at Monaco?". An Azure
-OpenAI model picks from 12 data tools (season form, results, lap times, corner telemetry, tyre
+OpenAI model picks from 13 data tools (season form, results, lap times, corner telemetry, tyre
 wear, the pace model), reads what they return and writes the answer.
 
 ![Track map and lap times for the top three at the 2026 Abu Dhabi Grand Prix](.github/images/race.jpg)
