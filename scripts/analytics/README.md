@@ -36,7 +36,9 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
   Team rates are compared within the same race and compound.
 - `pace_model.py`: predicts each driver's qualifying gap to pole (% of pole time)
   from recent driver and team form, last year's team result at the track and the
-  same weekend's sprint qualifying. Gradient boosted trees. Validated walk-forward:
+  same weekend's sprint qualifying. Average of gradient boosted trees and a robust
+  (Huber) linear model. Drivers without an official time use their best valid lap.
+  Validated walk-forward:
   each weekend from 2025 on is predicted by a model trained only on earlier
   weekends, and compared with two baselines (team recent form, last event gap).
 
@@ -44,8 +46,28 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
 
 | Method | Mean abs. error | Rank corr. | Top 10 overlap |
 |---|---|---|---|
-| Model | 0.54% (about 0.46 s) | 0.79 | 8.1 / 10 |
+| Model | 0.52% (about 0.44 s) | 0.81 | 8.3 / 10 |
+| Trees alone (previous model) | 0.54% | 0.79 | 8.1 / 10 |
 | Team form baseline | 0.56% | 0.75 | 8.0 / 10 |
 | Last event baseline | 0.67% | 0.70 | 8.0 / 10 |
+
+### Do corner speeds help?
+
+Tested in Dec 2026 on the corrected corner data (one record per official corner), and
+left out. Each input is a team's or driver's speed against the field median at past
+events, weighted towards recent ones. Mean absolute error, same walk-forward check:
+
+| Inputs added | 2025 | 2026 | Both |
+|---|---|---|---|
+| None (the model) | 0.468% | 0.578% | 0.524% |
+| Team minimum speed in slow, medium and fast corners | 0.453% | 0.586% | 0.521% |
+| The same, plus speed at the braking point | 0.453% | 0.585% | 0.521% |
+| Team minimum speed over all corners, plus speed at the braking point | 0.460% | 0.579% | 0.521% |
+| Driver minimum speed by corner type | 0.460% | 0.581% | 0.522% |
+| Team and driver speed weighted by this track's corner mix, plus speed at the braking point | 0.460% | 0.579% | 0.521% |
+
+They helped in 2025 and did not in 2026, the first year of the new regulations. Over both
+seasons, no gain is distinguishable from zero (95% bootstrap interval over weekends).
+Recent qualifying gaps already carry most of what past corner speeds say about a car.
 
 Tests: `python -m pytest tests/python`.

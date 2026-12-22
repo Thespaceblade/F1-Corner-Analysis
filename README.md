@@ -90,17 +90,19 @@ compound.
 
 ### Qualifying pace model
 
-Gradient boosted trees predict each driver's gap to pole from recent form, last year's result
-at the track and, on sprint weekends, sprint qualifying. Every weekend since the start of 2025
+The average of gradient boosted trees and a robust linear model predicts each driver's gap to
+pole from recent form, last year's result at the track and, on sprint weekends, sprint
+qualifying. Every weekend since the start of 2025
 is predicted by a model trained only on earlier weekends.
 
 | Method | Mean absolute error | Rank correlation | Top 10 drivers picked |
 |---|---|---|---|
-| **Model** | **0.54%** (about 0.46 s) | **0.79** | **8.1 of 10** |
+| **Model** | **0.52%** (about 0.44 s) | **0.81** | **8.3 of 10** |
 | Baseline: team's recent form | 0.56% | 0.75 | 8.0 of 10 |
 | Baseline: driver's last event | 0.67% | 0.70 | 8.0 of 10 |
 
-The gain over the team form baseline is small, about 4%. It predicts the overall order better
+The gain over the team form baseline is about 7%. Past corner and top speeds were tested as extra
+inputs and left out, because the gain in 2025 did not carry over to 2026. The model predicts the overall order better
 than it predicts pole, where the team form baseline is slightly ahead.
 More detail: [scripts/analytics/README.md](scripts/analytics/README.md).
 

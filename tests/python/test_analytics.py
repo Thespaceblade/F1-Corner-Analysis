@@ -113,6 +113,28 @@ def test_walk_forward_trains_only_on_earlier_events_and_ranks_well():
     assert set(res.importance["feature"]) == set(pm.FEATURES)
 
 
+def test_best_times_fall_back_to_laps_when_official_times_are_missing():
+    key = SessionKey(2025, 6, "miami", "Q")
+
+    class Store:
+        times = {"AAA": 86.2, "BBB": None}
+
+        def laps(self, _):
+            return pd.DataFrame({"driver": ["AAA", "BBB", "BBB"], "team": ["X", "Y", "Y"],
+                                 "lapTimeSeconds": [86.0, 87.0, 80.0], "isValid": [True, True, False]})
+
+        def qualifying_results(self, _):
+            t = list(self.times.values())
+            return pd.DataFrame({"driverCode": list(self.times), "teamName": ["X", "Y"],
+                                 "q1Time": t, "q2Time": [None, None], "q3Time": [None, None]})
+
+    # One driver without a time: only that driver uses laps, and only valid ones.
+    assert pm._best_times(Store(), key).set_index("driver")["best"].to_dict() == {"AAA": 86.2, "BBB": 87.0}
+    # No times at all: the whole session comes from laps instead of dropping out.
+    Store.times = {"AAA": None, "BBB": None}
+    assert pm._best_times(Store(), key).set_index("driver")["best"].to_dict() == {"AAA": 86.0, "BBB": 87.0}
+
+
 def test_rank_metrics_do_not_use_row_order_to_break_ties():
     g = pd.DataFrame({"driver": ["ZZZ", "AAA"], "gapPct": [0.0, 0.3], "pred": [1.0, 1.0]})
     assert pm._rank_metrics(g, "pred")["poleHit"] == 0.0
