@@ -321,7 +321,9 @@ def check_season_cache(year: int, ref: dict, report: Report, now: datetime) -> N
                 wins[code] += 1
             if pos <= 3:
                 podiums[code] += 1
-            starts[code] += 1
+            # A driver who did not start is not a start (same rule as lib/raceStatus.ts).
+            if status_class(row.get("status")) != "dns":
+                starts[code] += 1
     for race in ref["qualifying"].values():
         for row in race["QualifyingResults"]:
             if int(row["position"]) == 1:
