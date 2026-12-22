@@ -13,8 +13,12 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor, VotingRegressor
+from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
+from sklearn.linear_model import HuberRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 from .data_access import SessionKey, SessionStore
 
@@ -50,14 +54,21 @@ FEATURE_LABELS = {
 
 
 def _best_times(store: SessionStore, key: SessionKey) -> pd.DataFrame:
+    """Each driver's best time: official if there is one, otherwise from their valid laps.
+
+    The official results sometimes list a driver, or a whole session, without
+    any times. Falling back to the laps keeps those weekends in the model.
+    """
+    laps = store.laps(key)
+    laps = laps[(laps["isValid"] == True) & laps["lapTimeSeconds"].notna()]  # noqa: E712
+    lap_best = laps.groupby("driver").agg(team=("team", "first"), best=("lapTimeSeconds", "min")).reset_index()
     res = store.qualifying_results(key)
     if not res.empty and {"q1Time", "q2Time", "q3Time"} <= set(res.columns):
-        best = res[["q1Time", "q2Time", "q3Time"]].min(axis=1)
+        best = res[["q1Time", "q2Time", "q3Time"]].astype(float).min(axis=1)
+        best = best.fillna(res["driverCode"].map(lap_best.set_index("driver")["best"]))
         out = pd.DataFrame({"driver": res["driverCode"], "team": res["teamName"], "best": best})
     else:
-        laps = store.laps(key)
-        laps = laps[(laps["isValid"] == True) & laps["lapTimeSeconds"].notna()]  # noqa: E712
-        out = laps.groupby("driver").agg(team=("team", "first"), best=("lapTimeSeconds", "min")).reset_index()
+        out = lap_best
     out = out.dropna(subset=["best"])
     if out.empty:
         return out
@@ -115,11 +126,22 @@ def add_features(events: pd.DataFrame) -> pd.DataFrame:
     return q.drop(columns=["mateDelta"]).sort_values(["order", "gapPct"]).reset_index(drop=True)
 
 
-def make_model() -> HistGradientBoostingRegressor:
-    return HistGradientBoostingRegressor(
+def make_model() -> VotingRegressor:
+    """Average of boosted trees and a robust linear model.
+
+    The trees pick up interactions, the linear model extrapolates steadily when
+    form moves outside what the trees have seen. Both down-weight the odd
+    chaotic session, and their errors differ enough that the average beats either.
+    """
+    trees = HistGradientBoostingRegressor(
         loss="absolute_error", learning_rate=0.05, max_iter=300, max_depth=3,
         min_samples_leaf=20, l2_regularization=1.0, random_state=0,
     )
+    linear = make_pipeline(
+        SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(),
+        HuberRegressor(epsilon=1.1, alpha=10.0, max_iter=1000),
+    )
+    return VotingRegressor([("trees", trees), ("linear", linear)])
 
 
 @dataclass

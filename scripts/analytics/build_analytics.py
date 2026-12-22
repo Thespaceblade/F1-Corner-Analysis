@@ -133,7 +133,7 @@ def build_pace(store, years, first_test_year: int) -> dict:
     pred = result.predictions
     _write("pace-model.json", {
         "target": "Qualifying gap to pole, % of pole time",
-        "model": "Gradient boosted trees (scikit-learn HistGradientBoostingRegressor, absolute error loss)",
+        "model": "Average of gradient boosted trees and a robust (Huber) linear model, built with scikit-learn",
         "validation": f"Walk-forward from {first_test_year}: each weekend is predicted by a model trained only on earlier weekends",
         "baselines": {
             "lastEvent": "Driver's gap at the previous event",
