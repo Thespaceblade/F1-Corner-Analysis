@@ -55,6 +55,25 @@ It stays skipped unless these exist in the GitHub repo settings (all set on 2026
   `Contributor` on the resource group and `AcrPush` on the registry.
 - Variable `AZURE_DEPLOY_ENABLED` = `true`.
 
+## Monitoring
+
+`.github/workflows/monitor.yml` runs twice a day, and after every ingest and deploy. It checks that:
+
+- the home page loads and a session request returns data from Blob storage,
+- the last race is on the site within 4 days (compared with Jolpica's calendar),
+- the ingest workflow is on, its last run passed, and it passed within the last 9 days.
+
+A problem opens one issue labelled `monitoring`, assigned to the repo owner, so GitHub sends an
+email. The issue closes itself when everything passes. To check right now, run the workflow by hand
+from the Actions tab, or run `GITHUB_REPOSITORY=Thespaceblade/F1-Corner-Analysis python
+scripts/monitoring/check_health.py --dry-run` locally.
+
+Each run wakes the app for a few minutes. Two runs a day use about 6% of the Container Apps free
+monthly grant (180,000 vCPU-seconds).
+
+GitHub turns off scheduled workflows in public repos after 60 days without repository activity,
+this one and the ingest included. It emails a warning first. Turn them back on from the Actions tab.
+
 ## Recreate from scratch
 
 `SUBSCRIPTION=<id> ./infra/provision.sh`
