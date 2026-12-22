@@ -28,12 +28,12 @@ const TOOLS: Record<string, Tool> = {
   compare_cars: {
     label: 'Car comparison',
     description: 'Every team in a season ranked on points, wins, poles, reliability, raw qualifying pace, corner speed and tyre wear, plus where each stood the season before. Use for which car or team was best, or why one rose or fell. Give two teams to learn where each is better.',
-    parameters: { year, teams: { type: 'array', items: { type: 'string' }, description: 'Two teams to compare. Leave out to rank everyone.' }, ...span },
+    parameters: { year, teams: { type: 'array', items: { type: 'string' }, description: 'Two teams to compare, or one to set it against its own season before. Leave out to rank everyone.' }, ...span },
     run: compareCars,
   },
   compare_drivers: {
     label: 'Driver comparison',
-    description: 'Drivers over a season: points, wins, poles, averages, DNFs, and how each did against the teammate. The teammate record is always included, so to judge one driver pass only that driver and never guess who the teammate is. Use for best, worst or overrated driver, standings, and teammate battles. Does not know who is a rookie.',
+    description: 'Drivers over a season: points, wins, poles, averages, DNFs, and how each did against the teammate. The teammate record is always included, so to judge one driver pass only that driver and never guess who the teammate is. For "still the best" pass no drivers. Use for best, worst or overrated driver, standings, and teammate battles. Does not know who is a rookie.',
     parameters: { year, drivers, ...span },
     run: compareDriversSeason,
   },

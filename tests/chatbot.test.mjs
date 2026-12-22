@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { answerQuestion, parseReply } from '../lib/chatbot/agent.ts'
 import { buildSystemPrompt } from '../lib/chatbot/prompts.ts'
+import { reliableClasses } from '../lib/chatbot/tools/analytics.ts'
 import { runTool, toolDefinitions } from '../lib/chatbot/tools/index.ts'
 import { qualifyingGap } from '../lib/chatbot/tools/season.ts'
 import { dropMisplaced, fastestLapCorners, joinGroups } from '../lib/chatbot/tools/session.ts'
@@ -147,12 +148,20 @@ await check('a straight read as a corner is dropped', () => {
   assert.deepEqual(drivers.map((corners) => [...corners.keys()].join('')), ['12345', '12345', '12345', '12345', '1245', '1235', ''])
 })
 
+await check('corner speeds that differ too much between teammates are not used', () => {
+  const rows = (speedClass, gap) => [1, -1].map((side) => ({ driver: 'X', speedClass, zones: 50, minSpeedVsMate: gap * side }))
+  assert.deepEqual(reliableClasses([...rows('slow', 0.5), ...rows('medium', 1.5), ...rows('fast', 7)]), ['slow', 'medium'])
+})
+
 await check('season tools answer the questions the model got wrong', async () => {
   const text = async (name, args) => (await call(name, args)).content
   assert.match(await text('compare_cars', { year: 2026 }), /^Most DNFs, worst first: Aston Martin 23, Cadillac 17/m)
   assert.match(await text('compare_drivers', { year: 2026, drivers: ['ANT', 'VER'] }), /^Max Verstappen \(VER\) is better on: .*won against their own teammates \(70% against 57%\).*\(100% against 74%\)/m)
   assert.match(await text('compare_drivers', { year: 2026, drivers: ['Russell'] }), /Russell \(RUS\) lost to the teammate in both/)
   assert.match(await text('compare_drivers', { year: 2026 }), /Scored no points all season, worst average finish first: Valtteri Bottas/)
+  assert.match(await text('compare_drivers', { year: 2026, drivers: ['Verstappen'] }), /Verstappen \(VER\) was P2\. Top three: 1\. Kimi Antonelli/)
+  const williams = await text('compare_cars', { year: 2026, teams: ['Williams', 'Williams'] })
+  assert.match(williams, /^The 2025 Williams is better on: .*Raw qualifying pace \(0\.93% off against 2\.51% off\)/m)
   assert.match(await text('season_summary', { year: 2025 }), /The lead changed hands 2 times, after rounds 5 and 20\./)
 })
 

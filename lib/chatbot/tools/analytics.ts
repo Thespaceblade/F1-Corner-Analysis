@@ -2,9 +2,9 @@
 
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { CornersFile, PaceModelFile, SpeedClass, TyresFile } from '../../analyticsTypes'
+import type { DriverProfile, CornersFile, PaceModelFile, SpeedClass, TyresFile } from '../../analyticsTypes'
 import { getTeamIdFromName } from '../../seasonMetadata'
-import { driverLabel, resolveDrivers, resolveRound, resolveYear, round, signed, table, ToolInputError, type ToolArgs } from './shared'
+import { driverLabel, median, resolveDrivers, resolveRound, resolveYear, round, signed, table, ToolInputError, type ToolArgs } from './shared'
 
 async function readAnalytics<T>(file: string): Promise<T | null> {
   try {
@@ -17,11 +17,27 @@ async function readAnalytics<T>(file: string): Promise<T | null> {
 
 const SPEED_CLASSES: SpeedClass[] = ['slow', 'medium', 'fast']
 
+const MAX_TYPICAL_MATE_GAP_KMH = 3
+const MIN_ZONES = 20
+
+/**
+ * Speed classes whose numbers hold up. Teammates share a car, so when they are
+ * typically several km/h apart over a season the corners were misread.
+ */
+export function reliableClasses(profiles: DriverProfile[]): SpeedClass[] {
+  return SPEED_CLASSES.filter((key) => {
+    const gaps = profiles.flatMap((row) => (row.speedClass === key && row.zones >= MIN_ZONES && row.minSpeedVsMate !== null ? Math.abs(row.minSpeedVsMate) : []))
+    return (median(gaps) ?? 0) <= MAX_TYPICAL_MATE_GAP_KMH
+  })
+}
+
 /** Average minimum corner speed vs the field per team, weighted by corners measured. */
 export async function teamCornering(year: number): Promise<Map<string, Partial<Record<SpeedClass, number>>>> {
   const file = await readAnalytics<CornersFile>(`corners-${year}.json`)
   const totals = new Map<string, Record<SpeedClass, { sum: number; n: number }>>()
+  const usable = reliableClasses(file?.profiles ?? [])
   for (const profile of file?.profiles ?? []) {
+    if (!usable.includes(profile.speedClass)) continue
     const teamId = getTeamIdFromName(profile.team, year)
     if (!teamId || profile.minSpeedVsField === null) continue
     if (!totals.has(teamId)) {
@@ -58,8 +74,10 @@ export async function corneringStyle(args: ToolArgs): Promise<string> {
     (code) => !wanted.length || wanted.includes(code),
   )
   if (!codes.length) throw new ToolInputError(`No cornering analysis for ${wanted.map(driverLabel).join(', ')} in ${year}.`)
+  const usable = reliableClasses(file.profiles)
+  const unusable = SPEED_CLASSES.filter((key) => !usable.includes(key))
   const rows = codes.map((code) => {
-    const own = SPEED_CLASSES.map((key) => file.profiles.find((profile) => profile.driver === code && profile.speedClass === key))
+    const own = SPEED_CLASSES.map((key) => usable.includes(key) ? file.profiles.find((profile) => profile.driver === code && profile.speedClass === key) : undefined)
     return [
       driverLabel(code),
       own.find(Boolean)?.team,
@@ -71,6 +89,7 @@ export async function corneringStyle(args: ToolArgs): Promise<string> {
   return [
     `Cornering in ${year} qualifying, every driver's fastest laps, by corner speed class.`,
     'field = minimum speed vs field in km/h (mostly the car). mate = minimum speed vs teammate in km/h (mostly the driver). brake = braking distance vs teammate in m (negative = brakes later). Teammate gaps under about 1 km/h are noise.',
+    ...(unusable.length ? [`The ${year} readings for ${unusable.join(' and ')} corners are not reliable, so they are left out. Say so if asked.`] : []),
     table(
       ['driver', 'team', 'field_slow', 'field_med', 'field_fast', 'mate_slow', 'mate_med', 'mate_fast', 'brake_slow', 'brake_med', 'brake_fast'],
       rows,

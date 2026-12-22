@@ -247,6 +247,7 @@ export function rankLines<T>(rows: T[], label: (row: T) => string, metrics: Metr
         return typeof value === 'number' && Number.isFinite(value) ? [{ row, value }] : []
       })
       .sort((a, b) => (metric.better === 'higher' ? b.value - a.value : a.value - b.value))
+    if (!sorted.length) return `${metric.name}: no reliable data.`
     const places: Array<{ text: string; names: string[] }> = []
     for (const { row, value } of sorted) {
       const text = show(metric, value)

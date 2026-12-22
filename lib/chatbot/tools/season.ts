@@ -134,27 +134,35 @@ export async function compareCars(args: ToolArgs): Promise<string> {
     { name: 'Tyre wear', value: (row) => row.tyre, better: 'lower', tie: 0.005, format: (value) => `${signed(value, 3)} s per lap` },
   ]
   const label = (row: Car) => teamLabel(row.teamId, year)
-  const wanted = Array.isArray(args.teams) ? args.teams.map((team) => resolveTeam(team, year)) : []
+  const wanted = Array.isArray(args.teams) ? Array.from(new Set(args.teams.map((team) => resolveTeam(team, year)))) : []
   const pair = wanted.map((teamId) => rows.find((row) => row.teamId === teamId)).filter((row): row is Car => Boolean(row))
+  const before = await seasonBefore(year)
+  const earlier = pair.length === 1 ? before.find((row) => sameTeam(pair[0], row)) : undefined
   const mostDnfs = [...rows].sort((a, b) => b.dnfs - a.dnfs).slice(0, 3)
   return [
     `Cars, ${span}. Points include sprints; the other counts are Grands Prix only. DNFs include crashes.`,
     "Raw qualifying pace = the quicker car's typical gap to the fastest time of qualifying (0% = usually fastest). It is the cleanest measure of the car.",
     `Corner speed = minimum speed against the field average. Tyre wear = time lost per lap of tyre age against rivals, negative is better. Both cover the whole ${year} season.`,
-    ...(await yearOnYear(year, rows)),
+    ...(yearOnYear(year, rows, before)),
     `Most DNFs, worst first: ${mostDnfs.map((row) => `${label(row)} ${row.dnfs}`).join(', ')}.`,
     ...(pair.length === 2
       ? versusLines(pair[0], pair[1], label, metrics)
-      : rankLines(pair.length ? pair : rows, label, metrics.filter((metric) => !['Points', 'Wins', 'Poles'].includes(metric.name)))),
+      : pair.length === 1 && earlier
+        ? versusLines(pair[0], earlier, (row) => (row === earlier ? `The ${year - 1} ${teamLabel(row.teamId, year - 1)}` : `The ${year} ${label(row)}`), metrics)
+        : rankLines(pair.length ? pair : rows, label, metrics.filter((metric) => !['Points', 'Wins', 'Poles'].includes(metric.name)))),
   ].join('\n')
 }
 
+// Teams stored under a new id since 2026.
+const OLD_TEAM_IDS: Record<string, string> = { audi: 'stake', 'racing-bulls': 'visa-rb' }
+const sameTeam = (now: Car, then: Car) => then.teamId === now.teamId || then.teamId === OLD_TEAM_IDS[now.teamId]
+
+async function seasonBefore(year: number): Promise<Car[]> {
+  return getAvailableCalendarYears().includes(year - 1) ? carRows(year - 1, (await loadSeason(year - 1)).rounds) : []
+}
+
 /** The table, with each team's place and numbers a year earlier alongside, so a rise or fall can be described. */
-async function yearOnYear(year: number, rows: Car[]): Promise<string[]> {
-  const before = getAvailableCalendarYears().includes(year - 1) ? await carRows(year - 1, (await loadSeason(year - 1)).rounds) : []
-  // Teams stored under a new id since 2026.
-  const oldIds: Record<string, string> = { audi: 'stake', 'racing-bulls': 'visa-rb' }
-  const sameTeam = (now: Car, then: Car) => then.teamId === now.teamId || then.teamId === oldIds[now.teamId]
+function yearOnYear(year: number, rows: Car[], before: Car[]): string[] {
   const facts = (row: Car, place: number) =>
     `P${place}, ${row.points} points, wins ${row.wins}, poles ${row.poles}, raw qualifying pace ${round(row.gap, 2)}% off`
   return rows.map((row, index) => {
@@ -164,6 +172,15 @@ async function yearOnYear(year: number, rows: Car[]): Promise<string[]> {
       then === -1 ? '' : ` In ${year - 1}: ${facts(before[then], then + 1)}. ${change >= 0 ? 'Gained' : 'Lost'} ${Math.abs(change)} points.`
     }`
   })
+}
+
+/** Where one driver stood in the championship, so a verdict on them is not made in isolation. */
+async function fieldLeaders(season: SeasonData, code: string): Promise<string> {
+  const standings = season.rounds[season.rounds.length - 1]?.driverStandings ?? []
+  const place = standings.findIndex((row) => row.driverCode === code) + 1
+  if (!place) return ''
+  const top = standings.slice(0, 3).map((row, index) => `${index + 1}. ${driverLabel(row.driverCode)} ${row.points}`)
+  return `Championship: ${driverLabel(code)} was P${place}. Top three: ${top.join(', ')}. To call someone the best, compare the whole field first.`
 }
 
 /** Direct record of one driver against another. Races count when both finished. */
@@ -321,6 +338,7 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
   return [
     `Drivers, ${span}, in championship points order. Points include sprints; wins, podiums and DNFs are Grands Prix only.`,
     "share_% = the driver's own share of the team's points. avg_finish counts finishes only.",
+    wanted.length === 1 ? await fieldLeaders(season, wanted[0]) : '',
     missing.length ? `Did not race in this span: ${missing.map(driverLabel).join(', ')}.` : '',
     table(
       ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'share_%'],
