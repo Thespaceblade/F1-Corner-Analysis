@@ -27,11 +27,10 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
 
 ## Modules
 
-- `braking_zones.py`: the pipeline's corner detector splits each braking zone into
-  many short segments, and the count changes lap to lap. This merges them back into
-  whole zones on each driver's fastest valid qualifying lap, matches zones across
-  drivers by lap position, and computes minimum speed and braking distance vs the
-  field and vs the teammate (same car, so the gap is the driver).
+- `braking_zones.py`: compares drivers corner by corner on each one's fastest valid
+  qualifying lap, using the circuit's official turn numbers. Only corners with real
+  braking count. Computes minimum speed and braking distance vs the field and vs the
+  teammate (same car, so the gap is the driver).
 - `tyre_deg.py`: green-flag race laps, fuel corrected at 55 ms per lap of fuel, a
   line fitted per stint to lap time against tyre age. Slope = degradation rate.
   Team rates are compared within the same race and compound.
