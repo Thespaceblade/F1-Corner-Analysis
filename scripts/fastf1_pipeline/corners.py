@@ -7,7 +7,7 @@ and calculate corner-level metrics for analysis.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 try:
     import numpy as np  # type: ignore
@@ -176,6 +176,72 @@ def correct_dropout_distance(
     return out
 
 
+# A sector without a dropout measures within a few percent of the reference lap.
+# A bigger difference means the timing or the track does not match it.
+MAX_SECTOR_CORRECTION = 0.08
+
+
+def anchor_to_timing_lines(
+    telemetry: pd.DataFrame,
+    dropouts: List[tuple[int, int]],
+    line_times: Sequence[float],
+    line_distances: Sequence[float],
+) -> pd.DataFrame | None:
+    """
+    Set the lap's distance at the timing lines, where it is known exactly.
+
+    ``line_times`` are seconds from the lap start to the start, both sector lines
+    and the finish; ``line_distances`` are where the reference lap behind
+    tracks.json crosses them. Between two lines the measured distance is
+    stretched to fit. When a sector has ``LONG_DROPOUT_S`` or more of dropout the
+    whole correction goes there, because that is where distance was lost. So an
+    error cannot build up past the end of its sector.
+
+    Returns None when a time is missing or a sector does not fit the reference.
+    """
+    times = np.asarray(line_times, dtype=float)
+    lines = np.asarray(line_distances, dtype=float)
+    if len(times) != len(lines) or np.isnan(times).any() or (np.diff(times) <= 0).any():
+        return None
+    t = pd.to_timedelta(telemetry["Time"]).dt.total_seconds().to_numpy()
+    dist = telemetry["Distance"].to_numpy(dtype=float)
+    speed = telemetry["Speed"].to_numpy(dtype=float) / 3.6
+    if len(t) < 2:
+        return None
+
+    # Cut the lap at every sample and every line, at the first and last speed
+    # where the lap runs past the samples.
+    cuts = np.unique(np.concatenate([t, times]))
+    at_cut = np.interp(cuts, t, dist)
+    at_cut = np.where(cuts < t[0], dist[0] - (t[0] - cuts) * speed[0], at_cut)
+    at_cut = np.where(cuts > t[-1], dist[-1] + (cuts - t[-1]) * speed[-1], at_cut)
+    step, seconds = np.diff(at_cut), np.diff(cuts)
+    middle = (cuts[1:] + cuts[:-1]) / 2
+    lost = np.zeros(len(step), dtype=bool)
+    for a, b in dropouts:
+        lost |= (middle > t[a]) & (middle < t[b])
+
+    for k in range(len(times) - 1):
+        sector = (middle > times[k]) & (middle < times[k + 1])
+        measured = float(step[sector].sum())
+        missing = float(lines[k + 1] - lines[k]) - measured
+        gap = sector & lost
+        if seconds[gap].sum() >= LONG_DROPOUT_S:
+            step[gap] += missing * seconds[gap] / seconds[gap].sum()
+            if (step[gap] <= 0).any() or (step[gap] / seconds[gap] * 3.6 > 400).any():
+                return None
+        elif measured <= 0 or abs(missing) > MAX_SECTOR_CORRECTION * measured:
+            return None
+        else:
+            step[sector] *= 1 + missing / measured
+
+    total = np.concatenate([[0.0], np.cumsum(step)])
+    total += lines[0] - np.interp(times[0], cuts, total)
+    out = telemetry.copy()
+    out["Distance"] = np.interp(t, cuts, total)
+    return out
+
+
 def detect_corners(
     speed_series: pd.Series,
     distance_series: pd.Series,
@@ -312,6 +378,12 @@ def assign_track_corners(
     sp = telemetry["Speed"].to_numpy(dtype=float)
     n = len(dist)
 
+    def zone_of(i: int) -> Dict[str, int] | None:
+        for z in zones:
+            if z["start_idx"] <= i <= z["end_idx"]:
+                return z
+        return None
+
     # Windows of neighbouring corners overlap in tight complexes, so each apex
     # is searched only after the previous one: corners stay in lap order and
     # two corners never share an apex.
@@ -324,14 +396,15 @@ def assign_track_corners(
             apexes.append(None)
             continue
         apex = int(idx[np.argmin(sp[idx])])
+        # A flat-out corner can have the braking for the next one start inside its
+        # window. Its own part of the window ends at that braking point.
+        zone = zone_of(apex)
+        if apex == idx[-1] and zone and zone["apex_idx"] > apex:
+            before = idx[idx <= zone["start_idx"]]
+            if before.size:
+                apex = int(before[np.argmin(sp[before])])
         apexes.append((int(idx[0]), apex, int(idx[-1])))
         last_apex = apex
-
-    def zone_of(i: int) -> Dict[str, int] | None:
-        for z in zones:
-            if z["start_idx"] <= i <= z["end_idx"]:
-                return z
-        return None
 
     triples = []
     for k, found in enumerate(apexes):

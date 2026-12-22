@@ -106,6 +106,15 @@ def cumulative_distance(car: list[dict], start: float) -> tuple[np.ndarray, np.n
     return t, np.cumsum(v * dt) - np.sum((v * dt)[t < 0])
 
 
+def timing_lines(lap: dict, car_t: np.ndarray, car_d: np.ndarray) -> list[float] | None:
+    """Lap distance of the start, the two sector lines and the finish, or None
+    without sector times. The pipeline pins every lap to these."""
+    s1, s2 = lap.get("duration_sector_1"), lap.get("duration_sector_2")
+    if not s1 or not s2:
+        return None
+    return [round(float(np.interp(t, car_t, car_d)), 1) for t in (0.0, s1, s1 + s2, float(lap["lap_duration"]))]
+
+
 def project(px: float, py: float, xs: np.ndarray, ys: np.ndarray, ds: np.ndarray) -> tuple[float, int]:
     """Lap distance of the point on the driven line closest to (px, py)."""
     best = (math.inf, 0.0, 0)
@@ -355,6 +364,7 @@ def build(args: argparse.Namespace, raw: dict) -> int:
         "name": args.name,
         "svgFile": args.svg,
         "lengthMeters": round(lap_length),
+        "timingLineMeters": timing_lines(lap, car_t, car_d),
         "corners": corners,
     }
     tracks_path.write_text(json.dumps(tracks, indent=2, ensure_ascii=False) + "\n")

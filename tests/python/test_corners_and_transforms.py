@@ -19,7 +19,7 @@ from fastf1_pipeline import (
     resample_to_common_distance,
 )
 from fastf1_pipeline import transforms
-from fastf1_pipeline.corners import correct_dropout_distance, find_dropouts
+from fastf1_pipeline.corners import anchor_to_timing_lines, correct_dropout_distance, find_dropouts
 
 
 def lap_with_two_corners() -> pd.DataFrame:
@@ -172,6 +172,63 @@ def test_frozen_feed_loses_its_corner_and_keeps_the_rest_in_place():
     out = assign_track_corners(grid, zones, TRACK, 1, [(dist[a], dist[b]) for a, b in dropouts])
     assert [c["cornerNumber"] for c in out] == [2, 3]  # turn 1 was never measured
     assert out[1]["apexSpeed"] == pytest.approx(150.0, abs=3)
+
+
+def _line_times(lap, lines):
+    return [float(np.interp(d, lap["Distance"], lap["Time_s"])) for d in lines]
+
+
+def test_anchoring_removes_drift_between_timing_lines():
+    lap = _lap([(1000.0, 90.0, 120.0), (2200.0, 150.0, 100.0)])
+    lines = [0.0, 900.0, 2000.0, 2990.0]
+    tel = _raw_telemetry(lap)
+    tel["Distance"] *= 1.03  # speed reads 3% high
+    out = anchor_to_timing_lines(tel, [], _line_times(lap, lines), lines)
+    true = np.interp(tel["Time"].dt.total_seconds(), lap["Time_s"], lap["Distance"])
+    assert np.abs(out["Distance"] - true).max() < 10
+    assert np.abs(tel["Distance"] - true).max() > 60
+
+
+def test_anchoring_puts_lost_distance_in_the_dropout():
+    lap = _lap([(1000.0, 90.0, 120.0), (2200.0, 150.0, 100.0)])
+    lines = [0.0, 1500.0, 2000.0, 2990.0]
+    start, end = _line_times(lap, [800.0, 1200.0])
+    tel = _raw_telemetry(lap, freeze=(start, end))
+    out = anchor_to_timing_lines(tel, find_dropouts(tel), _line_times(lap, lines), lines)
+    t = out["Time"].dt.total_seconds()
+    true = np.interp(t, lap["Time_s"], lap["Distance"])
+    outside = (t < start) | (t > end + 0.5)
+    assert np.abs(out["Distance"] - true)[outside].max() < 12
+
+
+def test_anchoring_refuses_a_lap_that_does_not_fit():
+    lap = _lap([(1000.0, 90.0, 120.0)])
+    lines = [0.0, 900.0, 2000.0, 2990.0]
+    times = _line_times(lap, lines)
+    tel = _raw_telemetry(lap)
+    assert anchor_to_timing_lines(tel, [], [0.0, float("nan"), *times[2:]], lines) is None
+    assert anchor_to_timing_lines(tel, [], times, [0.0, 1200.0, 2000.0, 2990.0]) is None
+
+
+def test_every_track_has_timing_lines_inside_the_lap():
+    tracks = json.loads((Path(__file__).resolve().parents[2] / "public" / "data" / "tracks.json").read_text())["tracks"]
+    for key, track in tracks.items():
+        lines = track["timingLineMeters"]
+        assert len(lines) == 4 and lines == sorted(lines), key
+        assert lines[-1] == pytest.approx(track["lengthMeters"], abs=1), key
+
+
+def test_flat_corner_is_not_measured_in_the_next_braking_zone():
+    lap = _lap([(1000.0, 90.0, 60.0)])
+    lap["Speed"] = np.minimum(lap["Speed"], 280 + lap["Distance"] / 50)  # still accelerating until it brakes
+    zones = detect_corners(lap["Speed"], lap["Distance"], min_drop_kmh=10, min_recovery_kmh=8)
+    track = [
+        {"number": 1, "expectedDistanceRange": {"min": 700.0, "max": 940.0}},  # flat out, then braking starts
+        {"number": 2, "expectedDistanceRange": {"min": 960.0, "max": 1040.0}},
+    ]
+    t1, t2 = assign_track_corners(lap, zones, track, lap_number=1)
+    assert t1["apexSpeed"] > 290
+    assert t2["apexSpeed"] == pytest.approx(90.0, abs=1)
 
 
 def test_correct_dropout_distance_refuses_an_impossible_speed():

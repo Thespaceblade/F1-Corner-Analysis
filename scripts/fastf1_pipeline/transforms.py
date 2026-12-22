@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, List, Sequence, Set
 from .config import PipelineConfig
 from .corners import (
     LONG_DROPOUT_S,
+    anchor_to_timing_lines,
     assign_track_corners,
     calculate_corner_metrics,
     correct_dropout_distance,
@@ -159,6 +160,16 @@ def clean_lap_length(session: Any, laps_df: pd.DataFrame) -> float | None:
     return float(pd.Series(lengths).median()) if len(lengths) >= 3 else None
 
 
+def timing_line_times(lap: Any) -> List[float]:
+    """Seconds from the lap start to the start, both sector lines and the finish,
+    NaN where the timing has no value."""
+    s1, s2, total = (
+        _timedelta_to_seconds(lap.get(name)) for name in ("Sector1Time", "Sector2Time", "LapTime")
+    )
+    nan = float("nan")
+    return [0.0, s1 or nan, (s1 or nan) + (s2 or nan), total or nan]
+
+
 def process_session_corners(
     session: Any,
     laps_df: pd.DataFrame,
@@ -217,6 +228,7 @@ def process_session_corners(
     # Load track corner definitions from tracks.json (for corner types and SVG positions)
     track_corners = None
     track_length = None
+    timing_lines = None
     try:
         config = PipelineConfig()
         tracks_path = config.root / "public" / "data" / "tracks.json"
@@ -226,6 +238,7 @@ def process_session_corners(
             if track_key in tracks_data.get("tracks", {}):
                 track_corners = tracks_data["tracks"][track_key].get("corners", [])
                 track_length = tracks_data["tracks"][track_key].get("lengthMeters")
+                timing_lines = tracks_data["tracks"][track_key].get("timingLineMeters")
     except Exception:
         # If we can't load track corners, continue without matching
         track_corners = None
@@ -254,6 +267,8 @@ def process_session_corners(
     # Process each valid lap
     total_laps_to_process = len(valid_laps)
     processed_count = 0
+    anchored_laps = 0
+    misfit_laps: Set[tuple[str, int]] = set()
     typical_length: float | None = None
     typical_length_known = False
     start_time = time.time()
@@ -319,10 +334,21 @@ def process_session_corners(
                 sys.stdout.flush()
                 continue
 
-            # The car's feed can freeze for seconds at a time. Put the rest of
-            # the lap back in place, and leave out the corners inside.
+            # Distance summed from speed drifts, most of all when the car's feed
+            # freezes. Pin it to the timing lines, or failing that correct the
+            # lap's length. Corners inside a dropout are left out.
             dropouts = find_dropouts(telemetry)
-            if dropout_seconds(telemetry, dropouts) >= LONG_DROPOUT_S:
+            anchored = None
+            line_times = timing_line_times(lap)
+            if timing_lines and not any(pd.isna(line_times)):
+                anchored = anchor_to_timing_lines(telemetry, dropouts, line_times, timing_lines)
+                if anchored is None:
+                    misfit_laps.add((driver_code, lap_number))
+                else:
+                    anchored_laps += 1
+            if anchored is not None:
+                telemetry = anchored
+            elif dropout_seconds(telemetry, dropouts) >= LONG_DROPOUT_S:
                 if not typical_length_known:
                     typical_length = clean_lap_length(session, valid_laps)
                     typical_length_known = True
@@ -369,7 +395,10 @@ def process_session_corners(
             # that match no official corner are dropped. Without a corner list,
             # fall back to the braking zones numbered in lap order.
             lap_length = float(telemetry["Distance"].max()) if "Distance" in telemetry else None
-            official = fastf1_corners or scale_track_corners(track_corners, track_length, lap_length)
+            if anchored is not None:
+                official = track_corners  # already in the reference lap's distances
+            else:
+                official = fastf1_corners or scale_track_corners(track_corners, track_length, lap_length)
             if official:
                 corner_metrics = assign_track_corners(telemetry_resampled, detected, official, lap_number, dropout_ranges)
                 if fastf1_corners and track_corners:
@@ -414,6 +443,18 @@ def process_session_corners(
             traceback.print_exc()
             continue
     
+    # When the session's timing fits the track, a lap that does not fit has
+    # telemetry too broken to place its corners. When most laps do not fit, the
+    # reference is what is off, so they stay.
+    if anchored_laps > len(misfit_laps) > 0:
+        for driver_code, records in list(corners_by_driver.items()):
+            kept = [c for c in records if (driver_code, c["lapNumber"]) not in misfit_laps]
+            if kept:
+                corners_by_driver[driver_code] = kept
+            else:
+                del corners_by_driver[driver_code]
+        print(f"[process_session_corners] Left out {len(misfit_laps)} laps whose telemetry does not fit the sector times", flush=True)
+
     total_time = time.time() - start_time
     total_corners = sum(len(corners) for corners in corners_by_driver.values())
     print(f"[process_session_corners] Completed {processed_count} laps in {total_time:.1f}s ({total_time/60:.1f}m) | "
