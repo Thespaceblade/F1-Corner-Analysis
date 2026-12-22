@@ -190,3 +190,63 @@ export function resolveDrivers(input: unknown): string[] {
   const list = Array.isArray(input) ? input : [input]
   return Array.from(new Set(list.filter((item) => String(item).trim()).map(resolveDriver)))
 }
+
+export function resolveTeam(input: unknown, year: number): string {
+  const text = normalize(String(input ?? ''))
+  const teams = getSeasonTeams(year)
+  const names = (team: (typeof teams)[number]) => [team.id, team.name, team.shortName, ...team.aliases].map(normalize)
+  const exact = teams.filter((team) => names(team).includes(text))
+  const matches = exact.length ? exact : teams.filter((team) => names(team).some((name) => text && ` ${name} `.includes(` ${text} `)))
+  if (matches.length === 1) return matches[0].id
+  throw new ToolInputError(`"${String(input ?? '')}" does not match one ${year} team. Teams: ${teams.map((team) => team.shortName).join(', ')}.`)
+}
+
+/**
+ * One thing two or more drivers or teams are compared on. The tools spell out
+ * who is ahead, because the model misreads signs and "lower is better" columns.
+ */
+export type Metric<T> = {
+  name: string
+  value: (row: T) => number | null | undefined
+  better: 'higher' | 'lower'
+  /** Differences below this are reported as level. */
+  tie?: number
+  format?: (value: number) => string
+}
+
+const show = <T,>(metric: Metric<T>, value: number) => (metric.format ? metric.format(value) : String(value))
+
+/** "Wins: Mercedes 13, Red Bull 5, ..." best first. */
+export function rankLines<T>(rows: T[], label: (row: T) => string, metrics: Metric<T>[]): string[] {
+  return metrics.map((metric) => {
+    const sorted = rows
+      .flatMap((row) => {
+        const value = metric.value(row)
+        return typeof value === 'number' && Number.isFinite(value) ? [{ row, value }] : []
+      })
+      .sort((a, b) => (metric.better === 'higher' ? b.value - a.value : a.value - b.value))
+    return `${metric.name}, best first: ${sorted.map(({ row, value }) => `${label(row)} ${show(metric, value)}`).join(', ')}`
+  })
+}
+
+/** Which of two is ahead on each metric, in words. */
+export function versusLines<T>(a: T, b: T, label: (row: T) => string, metrics: Metric<T>[]): string[] {
+  const ahead: [string[], string[]] = [[], []]
+  const level: string[] = []
+  for (const metric of metrics) {
+    const [va, vb] = [metric.value(a), metric.value(b)]
+    if (typeof va !== 'number' || typeof vb !== 'number') continue
+    const gap = metric.better === 'higher' ? va - vb : vb - va
+    if (Math.abs(gap) <= (metric.tie ?? 0)) {
+      level.push(`${metric.name} (${show(metric, va)} and ${show(metric, vb)})`)
+      continue
+    }
+    const [winner, loser] = gap > 0 ? [va, vb] : [vb, va]
+    ahead[gap > 0 ? 0 : 1].push(`${metric.name} (${show(metric, winner)} against ${show(metric, loser)})`)
+  }
+  return [
+    `${label(a)} is better on: ${ahead[0].join('; ') || 'nothing here'}.`,
+    `${label(b)} is better on: ${ahead[1].join('; ') || 'nothing here'}.`,
+    level.length ? `Level or too close to call: ${level.join('; ')}.` : '',
+  ].filter(Boolean)
+}

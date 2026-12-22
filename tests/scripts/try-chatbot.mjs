@@ -5,6 +5,7 @@
  *
  *   npm run chat:try                      the default questions
  *   npm run chat:try -- "Who won Monza?"  your own
+ *   SHOW_DATA=1 npm run chat:try          also print what the tools returned
  */
 import { answerQuestion } from '../../lib/chatbot/agent.ts'
 import { completeChat } from '../../lib/chatbot/llm.ts'
@@ -27,7 +28,9 @@ const DEFAULTS = [
 const asked = process.argv.slice(2)
 for (const query of asked.length ? asked : DEFAULTS) {
   const calls = []
+  let lookups = []
   const logged = async (...args) => {
+    lookups = args[0].filter((message) => message.role === 'tool').map((message) => message.content)
     const reply = await completeChat(...args)
     for (const call of reply.tool_calls ?? []) calls.push(`${call.function.name} ${call.function.arguments}`)
     return reply
@@ -38,6 +41,7 @@ for (const query of asked.length ? asked : DEFAULTS) {
     const reply = await answerQuestion({ query }, logged)
     console.log(`[${((Date.now() - started) / 1000).toFixed(1)} s] ${calls.join('; ') || 'no tools'}`)
     console.log(reply.answer)
+    if (process.env.SHOW_DATA) console.log(`--- data\n${lookups.join('\n---\n')}\n--- end data`)
     console.log(`Next: ${reply.followUpSuggestions.join(' | ') || 'none'}`)
   } catch (error) {
     console.log(`Failed: ${error instanceof Error ? error.message : error}`)

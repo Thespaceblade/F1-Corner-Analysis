@@ -27,19 +27,19 @@ const session = { type: 'string', enum: ['Q', 'R', 'SQ', 'S'], description: 'Q q
 const TOOLS: Record<string, Tool> = {
   compare_cars: {
     label: 'Car comparison',
-    description: 'Every team in a season: points, wins, poles, reliability, raw qualifying pace, corner speed and tyre wear. Use for which car or team was best, strengths and weaknesses.',
-    parameters: { year, ...span },
+    description: 'Every team in a season ranked on points, wins, poles, reliability, raw qualifying pace, corner speed and tyre wear. Use for which car or team was best. Give two teams to learn where each is better.',
+    parameters: { year, teams: { type: 'array', items: { type: 'string' }, description: 'Two teams to compare. Leave out to rank everyone.' }, ...span },
     run: compareCars,
   },
   compare_drivers: {
     label: 'Driver comparison',
-    description: 'Drivers over a season: points, wins, poles, averages, DNFs and how each did against the teammate. Use for best, worst or most improved driver, standings, and teammate battles.',
+    description: 'Drivers over a season: points, wins, poles, averages, DNFs, how each did against the teammate, and who the rookies were. Use for best or worst driver, best rookie, standings, and teammate battles.',
     parameters: { year, drivers, ...span },
     run: compareDriversSeason,
   },
   season_summary: {
     label: 'Season summary',
-    description: 'Champions, plus winner, pole, fastest lap and points lead at every round of a season. Use for how a title fight went, or who won where.',
+    description: 'Champions, who led the points when, and the winner, pole and fastest lap at every round. Use for how a title fight went, or who won where.',
     parameters: { year },
     run: seasonSummary,
   },
@@ -52,7 +52,7 @@ const TOOLS: Record<string, Tool> = {
   },
   race_weekend: {
     label: 'Race result',
-    description: 'Full race and qualifying classification for one Grand Prix.',
+    description: 'Race and qualifying classification for one Grand Prix. No tyre or strategy data.',
     parameters: { year, round: race },
     required: ['round'],
     run: raceWeekend,
@@ -71,9 +71,9 @@ const TOOLS: Record<string, Tool> = {
     required: ['circuit'],
     run: circuitHistory,
   },
-  session_pace: {
-    label: 'Lap times',
-    description: 'Best laps and sectors in one session. For races also median race pace and tyre stints (strategy).',
+  lap_times_and_strategy: {
+    label: 'Lap times and tyre stints',
+    description: 'Best laps and sectors in one session. For a race (session R) also race pace, tyre stints and pit stop laps. The only source for tyre strategy questions.',
     parameters: { year, round: race, session, drivers },
     required: ['round', 'session'],
     run: sessionPace,

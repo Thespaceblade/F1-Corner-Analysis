@@ -52,16 +52,46 @@ await check('season totals match the season cache', async () => {
   const norris = drivers['Lando Norris (NOR)']
   assert.equal(Number(norris.points), season.drivers.NOR.totalPoints)
   assert.equal(Number(norris.wins), season.drivers.NOR.raceWins)
-  const cars = rows((await call('compare_cars', { year: 2025 })).content, 'team|')
-  assert.equal(Number(cars.McLaren.points), season.teams.mclaren.totalPoints)
-  assert.equal(Number(cars.McLaren.wins), season.teams.mclaren.totalWins)
+  const cars = (await call('compare_cars', { year: 2025 })).content
+  assert.match(cars, new RegExp(`^Points, best first: McLaren ${season.teams.mclaren.totalPoints}, `, 'm'))
+  assert.match(cars, new RegExp(`^Wins, best first: McLaren ${season.teams.mclaren.totalWins}, `, 'm'))
 })
 
 await check('teammate comparisons mirror each other', async () => {
   const drivers = rows((await call('compare_drivers', { year: 2025, drivers: ['NOR', 'PIA'] })).content, 'driver|')
   const [nor, pia] = [drivers['Lando Norris (NOR)'], drivers['Oscar Piastri (PIA)']]
-  assert.equal(nor.quali_vs_mate, pia.quali_vs_mate.split('-').reverse().join('-'))
-  assert.equal(Number(nor.gap_vs_mate), -Number(pia.gap_vs_mate))
+  const swap = (text) => text.replace(/^(won|lost) (\d+)-(\d+)$/, (_, word, won, lost) => `${word === 'won' ? 'lost' : 'won'} ${lost}-${won}`)
+  assert.equal(nor.quali_vs_mate, swap(pia.quali_vs_mate))
+  assert.equal(nor.race_vs_mate, swap(pia.race_vs_mate))
+  assert.equal(nor.pace_vs_mate, pia.pace_vs_mate.replace('slower', 'faster'))
+})
+
+await check('two way comparisons say who is ahead, including where lower is better', async () => {
+  const { content } = await call('compare_drivers', { year: 2025, drivers: ['Norris', 'Verstappen'] })
+  const [norris, verstappen] = ['Lando Norris (NOR)', 'Max Verstappen (VER)'].map((name) => content.split('\n').find((line) => line.startsWith(`${name} is better on`)))
+  assert.match(norris, /points \(423 against 421\)/)
+  assert.match(verstappen, /wins \(8 against 7\)/)
+  assert.match(verstappen, /fewer DNFs \(1 against 2\)/)
+  assert.doesNotMatch(norris, /DNFs/)
+  const cars = (await call('compare_cars', { year: 2026, teams: ['Mercedes', 'red bull'] })).content
+  assert.match(cars, /^Mercedes is better on: .*Fewest DNFs \(4 against 6\)/m)
+})
+
+await check('the 2025 title story names the right leaders and champion', async () => {
+  const { content } = await call('season_summary', { year: 2025 })
+  assert.match(content, /Champions: Lando Norris \(NOR\) and McLaren/)
+  assert.match(content, /Lando Norris \(NOR\) after rounds 1 to 4, then Oscar Piastri \(PIA\) after rounds 5 to 19, then Lando Norris \(NOR\) after rounds 20 to 24\. Nobody else led/)
+  assert.match(content, /Biggest lead: Oscar Piastri \(PIA\) by 34 points over Lando Norris \(NOR\), after round 15/)
+  assert.match(content, /Lando Norris \(NOR\) won the title by 2/)
+})
+
+await check('rookies come from earlier starts, not from the model', async () => {
+  const line = async (year) => (await call('compare_drivers', { year })).content.split('\n').find((text) => text.startsWith('Rookies'))
+  assert.match(await line(2026), /Arvid Lindblad/)
+  assert.doesNotMatch(await line(2026), /Hadjar|Antonelli|Perez/)
+  assert.match(await line(2025), /Bearman \(BEA\), earlier starts: 3.*Isack Hadjar/)
+  assert.doesNotMatch(await line(2025), /Lawson|Colapinto/)
+  assert.match(await line(2024), /unknown/)
 })
 
 await check('qualifying gaps use the last segment both drivers set a time in', () => {

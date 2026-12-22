@@ -16,7 +16,9 @@ import {
   mean,
   median,
   resolveDrivers,
+  rankLines,
   resolveRound,
+  resolveTeam,
   resolveYear,
   round,
   signed,
@@ -24,6 +26,8 @@ import {
   teamLabel,
   ToolInputError,
   trackKey,
+  versusLines,
+  type Metric,
   type ToolArgs,
 } from './shared'
 
@@ -92,33 +96,47 @@ export async function compareCars(args: ToolArgs): Promise<string> {
       }
       const corner = cornering.get(teamId)
       return {
+        teamId,
         points: sum(results.map((result) => result.points)),
-        cells: [
-          teamLabel(teamId, year),
-          sum(results.map((result) => result.points)),
-          results.filter((result) => result.position === 1).length,
-          poles,
-          results.filter((result) => result.position <= 3).length,
-          oneTwos,
-          results.filter((result) => status(result) === 'DNF').length,
-          round(median(gaps), 2),
-          signed(corner?.slow, 1),
-          signed(corner?.medium, 1),
-          signed(corner?.fast, 1),
-          signed(tyres.get(teamId), 3),
-        ],
+        wins: results.filter((result) => result.position === 1).length,
+        poles,
+        podiums: results.filter((result) => result.position <= 3).length,
+        oneTwos,
+        dnfs: results.filter((result) => status(result) === 'DNF').length,
+        gap: median(gaps),
+        slow: corner?.slow,
+        medium: corner?.medium,
+        fast: corner?.fast,
+        tyre: tyres.get(teamId),
       }
     })
     .sort((a, b) => b.points - a.points)
 
+  type Car = (typeof rows)[number]
+  const kmh = (value: number) => `${signed(value, 1)} km/h`
+  const metrics: Metric<Car>[] = [
+    { name: 'Points', value: (row) => row.points, better: 'higher' },
+    { name: 'Wins', value: (row) => row.wins, better: 'higher' },
+    { name: 'Poles', value: (row) => row.poles, better: 'higher' },
+    { name: 'Podiums', value: (row) => row.podiums, better: 'higher' },
+    { name: 'One-two finishes', value: (row) => row.oneTwos, better: 'higher' },
+    { name: 'Fewest DNFs', value: (row) => row.dnfs, better: 'lower' },
+    { name: 'Raw qualifying pace', value: (row) => row.gap, better: 'lower', tie: 0.05, format: (value) => `${round(value, 2)}% off` },
+    { name: 'Slow corner speed', value: (row) => row.slow, better: 'higher', tie: 0.5, format: kmh },
+    { name: 'Medium corner speed', value: (row) => row.medium, better: 'higher', tie: 0.5, format: kmh },
+    { name: 'Fast corner speed', value: (row) => row.fast, better: 'higher', tie: 0.5, format: kmh },
+    { name: 'Tyre wear', value: (row) => row.tyre, better: 'lower', tie: 0.005, format: (value) => `${signed(value, 3)} s per lap` },
+  ]
+  const label = (row: Car) => teamLabel(row.teamId, year)
+  const wanted = Array.isArray(args.teams) ? args.teams.map((team) => resolveTeam(team, year)) : []
+  const pair = wanted.map((teamId) => rows.find((row) => row.teamId === teamId)).filter((row): row is Car => Boolean(row))
   return [
-    `Cars, ${span}. Points include sprints; wins, podiums and DNFs are Grands Prix only. DNFs include crashes.`,
-    'quali_gap_% = median gap of the team\'s quicker car to the fastest qualifying time (0 = usually fastest). It is the cleanest measure of raw pace.',
-    `slow/med/fast = minimum corner speed vs field in km/h (whole ${year} season, higher is better). tyre = degradation vs rivals in s per lap (whole season, lower is better).`,
-    table(
-      ['team', 'points', 'wins', 'poles', 'podiums', '1-2s', 'DNFs', 'quali_gap_%', 'slow', 'med', 'fast', 'tyre'],
-      rows.map((row) => row.cells),
-    ),
+    `Cars, ${span}. Points include sprints; the other counts are Grands Prix only. DNFs include crashes.`,
+    "Raw qualifying pace = the quicker car's typical gap to the fastest time of qualifying (0% = usually fastest). It is the cleanest measure of the car.",
+    `Corner speed = minimum speed against the field average. Tyre wear = time lost per lap of tyre age against rivals, negative is better. Both cover the whole ${year} season.`,
+    ...(pair.length === 2
+      ? versusLines(pair[0], pair[1], label, metrics)
+      : rankLines(pair.length ? pair : rows, label, metrics)),
   ].join('\n')
 }
 
@@ -173,40 +191,111 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
 
       const points = sum(results.map((result) => result.points))
       return {
+        code,
+        teamId,
         points,
-        cells: [
-          driverLabel(code),
-          teamLabel(teamId, year),
-          points,
-          results.filter((result) => result.position === 1).length,
-          poles,
-          results.filter((result) => result.position <= 3).length,
-          results.filter(started).length,
-          results.filter((result) => status(result) === 'DNF').length,
-          round(mean(results.filter(finished).map((result) => result.position)), 1),
-          round(mean(qualifying), 1),
-          `${quali.won}-${quali.total - quali.won}`,
-          signed(median(gaps), 3),
-          `${race.won}-${race.total - race.won}`,
-          teamPoints ? Math.round((points / teamPoints) * 100) : null,
-        ],
+        wins: results.filter((result) => result.position === 1).length,
+        poles,
+        podiums: results.filter((result) => result.position <= 3).length,
+        starts: results.filter(started).length,
+        dnfs: results.filter((result) => status(result) === 'DNF').length,
+        finish: round(mean(results.filter(finished).map((result) => result.position)), 1),
+        qualifying: round(mean(qualifying), 1),
+        quali,
+        gap: median(gaps),
+        race,
+        share: teamPoints ? Math.round((points / teamPoints) * 100) : null,
       }
     })
     .sort((a, b) => b.points - a.points)
 
   if (!rows.length) throw new ToolInputError(`${wanted.map(driverLabel).join(', ')} did not race in ${span}.`)
-  const shown = rows.slice(0, 24)
+  type Row = (typeof rows)[number]
+  const record = (value: { won: number; total: number }) => {
+    if (!value.total) return null
+    const lost = value.total - value.won
+    return `${value.won > lost ? 'won' : value.won < lost ? 'lost' : 'tied'} ${value.won}-${lost}`
+  }
+  const pace = (gap: number | null) => (gap === null ? null : `${Math.abs(gap).toFixed(3)}s ${gap < 0 ? 'faster' : 'slower'}`)
+  const versus: Metric<Row>[] = [
+    { name: 'points', value: (row) => row.points, better: 'higher' },
+    { name: 'wins', value: (row) => row.wins, better: 'higher' },
+    { name: 'poles', value: (row) => row.poles, better: 'higher' },
+    { name: 'podiums', value: (row) => row.podiums, better: 'higher' },
+    { name: 'fewer DNFs', value: (row) => row.dnfs, better: 'lower' },
+    { name: 'average finish', value: (row) => row.finish, better: 'lower' },
+    { name: 'average qualifying position', value: (row) => row.qualifying, better: 'lower' },
+    { name: "share of the team's points", value: (row) => row.share, better: 'higher', format: (value) => `${value}%` },
+  ]
   return [
     `Drivers, ${span}, in championship points order. Points include sprints; wins, podiums and DNFs are Grands Prix only.`,
-    'vs_mate columns compare with the teammate in the same car, the fairest measure of the driver: quali and race are won-lost, gap is median seconds (negative = faster than teammate). share_% = share of the team\'s points. avg_finish counts finishes only.',
+    "The vs_mate columns compare each driver with the teammate in the same car, the fairest measure of the driver. quali and race are the driver's own head to head record (races count when both finished); pace is the typical qualifying gap. share_% = share of the team's points. avg_finish counts finishes only.",
+    await newcomers(year, rounds),
     missing.length ? `Did not race in this span: ${missing.map(driverLabel).join(', ')}.` : '',
     table(
-      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'quali_vs_mate', 'gap_vs_mate', 'race_vs_mate', 'share_%'],
-      shown.map((row) => row.cells),
+      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'quali_vs_mate', 'pace_vs_mate', 'race_vs_mate', 'share_%'],
+      rows.slice(0, 24).map((row) => [
+        driverLabel(row.code), teamLabel(row.teamId, year), row.points, row.wins, row.poles, row.podiums, row.starts, row.dnfs,
+        row.finish, row.qualifying, record(row.quali), pace(row.gap), record(row.race), row.share,
+      ]),
     ),
+    ...(rows.length === 2 ? versusLines(rows[0], rows[1], (row) => driverLabel(row.code), versus) : []),
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+const ROOKIE_MAX_EARLIER_STARTS = 5
+
+/** Who is in a first full season, worked out from starts in earlier seasons. */
+async function newcomers(year: number, rounds: RoundResult[]): Promise<string> {
+  const earlier = getAvailableCalendarYears().filter((item) => item < year)
+  if (!earlier.length) return `Rookies: unknown, because the data starts in ${year}.`
+  const starts = new Map<string, number>()
+  for (const item of earlier) {
+    for (const entry of (await loadSeason(item)).rounds) {
+      for (const result of entry.results) {
+        if (started(result)) starts.set(result.driverCode, (starts.get(result.driverCode) ?? 0) + 1)
+      }
+    }
+  }
+  const codes = Array.from(new Set(rounds.flatMap((entry) => entry.results.map((result) => result.driverCode))))
+  const names = codes
+    .filter((code) => (starts.get(code) ?? 0) < ROOKIE_MAX_EARLIER_STARTS)
+    .map((code) => `${driverLabel(code)}${starts.get(code) ? `, earlier starts: ${starts.get(code)}` : ''}`)
+  return names.length
+    ? `Rookies in ${year} (few or no starts in ${earlier.join(' and ')}): ${names.join('; ')}. Nobody else is a rookie.`
+    : `No rookies in ${year}.`
+}
+
+/** The title race in sentences: who led when, the biggest lead, the final gap. */
+export function titleStory(season: SeasonData): string[] {
+  const spells: Array<{ code: string; from: number; to: number }> = []
+  let biggest: { code: string; second: string; gap: number; round: number; name: string } | null = null
+  for (const entry of season.rounds) {
+    const [first, second] = entry.driverStandings
+    if (!first) continue
+    const last = spells[spells.length - 1]
+    if (last?.code === first.driverCode) last.to = entry.round
+    else spells.push({ code: first.driverCode, from: entry.round, to: entry.round })
+    const gap = second ? first.points - second.points : 0
+    if (second && (!biggest || gap > biggest.gap)) {
+      biggest = { code: first.driverCode, second: second.driverCode, gap, round: entry.round, name: entry.trackName }
+    }
+  }
+  const lines = [
+    `Points leader: ${spells.map((spell) => `${driverLabel(spell.code)} ${spell.from === spell.to ? `after round ${spell.from}` : `after rounds ${spell.from} to ${spell.to}`}`).join(', then ')}. Nobody else led at any point.`,
+  ]
+  if (biggest) {
+    lines.push(`Biggest lead: ${driverLabel(biggest.code)} by ${biggest.gap} points over ${driverLabel(biggest.second)}, after round ${biggest.round} (${biggest.name}).`)
+  }
+  const final = season.rounds[season.rounds.length - 1]?.driverStandings.slice(0, 3) ?? []
+  if (final.length > 1) {
+    lines.push(
+      `${season.isSeasonComplete ? 'Final' : 'Current'} standings: ${final.map((row, index) => `${index + 1}. ${driverLabel(row.driverCode)} ${row.points}`).join(', ')}. ${driverLabel(final[0].driverCode)} ${season.isSeasonComplete ? 'won the title' : 'leads'} by ${final[0].points - final[1].points}.`,
+    )
+  }
+  return lines
 }
 
 export async function seasonSummary(args: ToolArgs): Promise<string> {
@@ -228,7 +317,7 @@ export async function seasonSummary(args: ToolArgs): Promise<string> {
       pole?.driverCode,
       fastest?.driverCode,
       first && `${first.driverCode} ${first.points}`,
-      first && second && `${second.driverCode} +${first.points - second.points}`,
+      first && second && `${second.driverCode} ${first.points - second.points} behind`,
     ]
   })
   const { driver, constructor: team } = season.champion
@@ -238,8 +327,9 @@ export async function seasonSummary(args: ToolArgs): Promise<string> {
     driver && team
       ? `Champions: ${driverLabel(driver)} and ${teamLabel(team, year)}.`
       : 'No champion yet: the season is not finished.',
+    ...titleStory(season),
     upcoming.length ? `Still to come: ${upcoming.join(', ')}.` : '',
-    table(['round', 'race', 'location', 'sprint', 'winner', 'pole', 'fastest_lap', 'points_leader', 'second_and_gap'], rows),
+    table(['round', 'race', 'location', 'sprint', 'winner', 'pole', 'fastest_lap', 'leader_after_race', 'second'], rows),
   ]
     .filter(Boolean)
     .join('\n')
@@ -284,6 +374,7 @@ export async function raceWeekend(args: ToolArgs): Promise<string> {
         lapTime(result.q3Time),
       ]),
     ),
+    'This result has no tyre, pit stop or strategy data. Call lap_times_and_strategy for that.',
   ].join('\n')
 }
 
@@ -326,7 +417,9 @@ export async function driverResults(args: ToolArgs): Promise<string> {
         if (ra.race.position < rb.race.position) race += 1
       }
     }
-    lines.push(`Head to head ${a}-${b}: qualifying ${quali}-${qualiTotal - quali}, races both finished ${race}-${raceTotal - race}.`)
+    const tally = (won: number, total: number) =>
+      won * 2 === total ? `level at ${won}-${total - won}` : won * 2 > total ? `${driverLabel(a)} ahead ${won}-${total - won}` : `${driverLabel(b)} ahead ${total - won}-${won}`
+    lines.push(`Head to head: qualifying, ${tally(quali, qualiTotal)}. Races both finished, ${tally(race, raceTotal)}.`)
   }
   return lines.join('\n')
 }

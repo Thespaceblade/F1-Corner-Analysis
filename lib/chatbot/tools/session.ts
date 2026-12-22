@@ -21,7 +21,6 @@ import {
   resolveRound,
   resolveYear,
   round,
-  signed,
   table,
   ToolInputError,
   turnCount,
@@ -136,7 +135,7 @@ export async function sessionPace(args: ToolArgs): Promise<string> {
   const missing = wanted.filter((code) => !rows.some((row) => row.code === code))
   const results = payload.raceResults ?? []
   return [
-    `${title}. s1/s2/s3 are each driver's best sectors.${isRace ? ' median_pace is over clean green flag laps, not fuel or tyre corrected, and rows are in that order.' : ''}`,
+    `${title}. s1/s2/s3 are each driver's best sectors.${isRace ? ' median_pace is over clean green flag laps, not fuel or tyre corrected, and rows are in that order, not finishing order. stints = tyre compound and the laps it was used; each new stint is a tyre change.' : ''}`,
     missing.length ? `No laps for ${missing.map(driverLabel).join(', ')}.` : '',
     table(
       ['driver', ...(isRace ? ['finish', 'median_pace'] : []), 'best_lap', 'on_lap', 's1', 's2', 's3', isRace ? 'stints' : 'tyre'],
@@ -234,18 +233,23 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
       const [a, b] = present.map((code) => minAt(code, number))
       return pair && a !== null && b !== null ? [a - b] : []
     })
+    const quicker = (a: number | null, b: number | null) => {
+      if (a === null || b === null) return null
+      const gap = round(Math.abs(a - b), 1)
+      return gap ? `${present[a > b ? 0 : 1]} by ${gap}` : 'level'
+    }
     return [
       intro,
       missingLine,
       `Laps: ${present.map((code) => `${driverLabel(code)} ${lapTime(byDriver.get(code)!.lap.lapTimeSeconds)}`).join(', ')}.`,
       pair
-        ? `${present[0]} carries more speed in ${diffs.filter((diff) => diff > 0).length} corners, ${present[1]} in ${diffs.filter((diff) => diff < 0).length}. Average difference ${signed(mean(diffs), 1)} km/h for ${present[0]}.`
+        ? `${present[0]} carries more speed in ${diffs.filter((diff) => diff > 0).length} corners, ${present[1]} in ${diffs.filter((diff) => diff < 0).length}. On average ${present[(mean(diffs) ?? 0) >= 0 ? 0 : 1]} is ${round(Math.abs(mean(diffs) ?? 0), 1)} km/h faster.`
         : '',
       table(
-        ['corner', ...present.map((code) => `${code}_min`), ...(pair ? ['diff'] : [])],
+        ['corner', ...present.map((code) => `${code}_min`), ...(pair ? ['faster_here'] : [])],
         numbers.map((number) => {
           const values = present.map((code) => minAt(code, number))
-          return [number, ...values.map((value) => round(value, 1)), ...(pair ? [values[0] !== null && values[1] !== null ? signed(values[0]! - values[1]!, 1) : null] : [])]
+          return [number, ...values.map((value) => round(value, 1)), ...(pair ? [quicker(values[0], values[1])] : [])]
         }),
       ),
     ]
