@@ -223,7 +223,8 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
         )
         if (mate) mates.add(mate.driverCode)
         if (ownQuali && mateQuali) {
-          mateQualifying.push(mateQuali.position)
+          // Drivers who set no time are stored with a placeholder position.
+          if (mateQuali.position > 0 && mateQuali.position < 100) mateQualifying.push(mateQuali.position)
           quali.total += 1
           if (ownQuali.position < mateQuali.position) quali.won += 1
           const gap = qualifyingGap(ownQuali, mateQuali)
@@ -250,7 +251,7 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
         quali,
         gap: median(gaps),
         race,
-        mates: Array.from(mates).join(' and '),
+        mates: Array.from(mates).map(driverLabel).join(' and '),
         mateQualifying: round(mean(mateQualifying), 1),
         share: teamPoints ? Math.round((points / teamPoints) * 100) : null,
       }
@@ -265,6 +266,22 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
     return `${value.won > lost ? 'won' : value.won < lost ? 'lost' : 'tied'} ${value.won}-${lost}`
   }
   const pace = (gap: number | null) => (gap === null ? null : `${Math.abs(gap).toFixed(3)}s ${gap < 0 ? 'faster' : 'slower'}`)
+  /** Who beat whom, in a sentence: read from a table column, the model often flips it. */
+  const againstMate = (row: Row) => {
+    const part = (what: string, value: { won: number; total: number }) => {
+      const text = record(value)
+      return text && `${text.split(' ')[0]} ${what} ${text.split(' ')[1]}`
+    }
+    const parts = [part('qualifying', row.quali), part('races', row.race), row.gap !== null && `typically ${pace(row.gap)} in qualifying`]
+    const averages = wanted.length > 0 && row.qualifying !== null && row.mateQualifying !== null && `average qualifying position ${row.qualifying} to ${row.mateQualifying}`
+    return `${driverLabel(row.code)} against ${row.mates}: ${[...parts, averages].filter(Boolean).join(', ')}.`
+  }
+  // Short stints say little, so the summary needs a real sample.
+  const MIN_MEETINGS = 8
+  const judged = rows.filter((row) => row.quali.total >= MIN_MEETINGS && row.race.total >= MIN_MEETINGS)
+  const names = (list: Row[]) => list.map((row) => driverLabel(row.code)).join(', ') || 'nobody'
+  const beat = judged.filter((row) => row.quali.won * 2 > row.quali.total && row.race.won * 2 > row.race.total)
+  const lost = judged.filter((row) => row.quali.won * 2 < row.quali.total && row.race.won * 2 < row.race.total)
   const versus: Metric<Row>[] = [
     { name: 'points', value: (row) => row.points, better: 'higher' },
     { name: 'wins', value: (row) => row.wins, better: 'higher' },
@@ -288,15 +305,22 @@ export async function compareDriversSeason(args: ToolArgs): Promise<string> {
   }
   return [
     `Drivers, ${span}, in championship points order. Points include sprints; wins, podiums and DNFs are Grands Prix only.`,
-    "The vs_mate columns are only against the teammate named in mate, never against another driver in the table. That is the fairest measure of a driver. quali and race are the driver's own head to head record (races count when both finished); pace is the typical qualifying gap. share_% = share of the team's points. avg_finish counts finishes only.",
+    "share_% = the driver's own share of the team's points. avg_finish counts finishes only.",
     missing.length ? `Did not race in this span: ${missing.map(driverLabel).join(', ')}.` : '',
     table(
-      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'mate', 'mate_avg_quali', 'quali_vs_mate', 'pace_vs_mate', 'race_vs_mate', 'share_%'],
+      ['driver', 'team', 'points', 'wins', 'poles', 'podiums', 'starts', 'DNFs', 'avg_finish', 'avg_quali', 'share_%'],
       rows.slice(0, 24).map((row) => [
         driverLabel(row.code), teamLabel(row.teamId, year), row.points, row.wins, row.poles, row.podiums, row.starts, row.dnfs,
-        row.finish, row.qualifying, row.mates, row.mateQualifying, record(row.quali), pace(row.gap), record(row.race), row.share,
+        row.finish, row.qualifying, row.share,
       ]),
     ),
+    "Against the teammate in the same car, the fairest measure of a driver. Each line is the first driver's own record; races count when both finished.",
+    ...rows.filter((row) => row.mates).map(againstMate),
+    ...(wanted.length ? [] : [
+      `Beat the teammate in both qualifying and races (candidates for underrated), by points: ${names(beat)}.`,
+      `Lost to the teammate in both qualifying and races (candidates for overrated), by points: ${names(lost)}.`,
+      'Every other driver split the two or met the teammate too rarely to judge.',
+    ]),
     ...(rows.length === 2 ? versusLines(rows[0], rows[1], (row) => driverLabel(row.code), versus) : []),
   ]
     .filter(Boolean)

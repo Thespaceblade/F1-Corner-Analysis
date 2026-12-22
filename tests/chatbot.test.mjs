@@ -56,13 +56,24 @@ await check('season totals match the season cache', async () => {
   assert.match(cars, new RegExp(`^McLaren: P1, ${season.teams.mclaren.totalPoints} points, wins ${season.teams.mclaren.totalWins}, `, 'm'))
 })
 
-await check('teammate comparisons mirror each other', async () => {
-  const drivers = rows((await call('compare_drivers', { year: 2025, drivers: ['NOR', 'PIA'] })).content, 'driver|')
-  const [nor, pia] = [drivers['Lando Norris (NOR)'], drivers['Oscar Piastri (PIA)']]
-  const swap = (text) => text.replace(/^(won|lost) (\d+)-(\d+)$/, (_, word, won, lost) => `${word === 'won' ? 'lost' : 'won'} ${lost}-${won}`)
-  assert.equal(nor.quali_vs_mate, swap(pia.quali_vs_mate))
-  assert.equal(nor.race_vs_mate, swap(pia.race_vs_mate))
-  assert.equal(nor.pace_vs_mate, pia.pace_vs_mate.replace('slower', 'faster'))
+await check('teammate records are sentences that mirror each other', async () => {
+  const { content } = await call('compare_drivers', { year: 2025, drivers: ['NOR', 'PIA'] })
+  assert.match(content, /^Lando Norris \(NOR\) against Oscar Piastri \(PIA\): won qualifying 13-11, won races 12-8, typically 0\.030s faster/m)
+  assert.match(content, /^Oscar Piastri \(PIA\) against Lando Norris \(NOR\): lost qualifying 11-13, lost races 8-12, typically 0\.030s slower/m)
+})
+
+await check('overrated and underrated candidates follow the teammate record', async () => {
+  const { content } = await call('compare_drivers', { year: 2026 })
+  const line = (start) => content.split('\n').find((text) => text.startsWith(start))
+  assert.match(line('Beat the teammate in both'), /Bearman/)
+  assert.match(line('Lost to the teammate in both'), /Russell/)
+  // Hamilton lost qualifying and won races. Tsunoda only met a teammate three times.
+  assert.doesNotMatch(line('Beat the teammate in both') + line('Lost to the teammate in both'), /Hamilton|Tsunoda/)
+})
+
+await check('drivers without a time do not skew the teammate average', async () => {
+  const { content } = await call('compare_drivers', { year: 2026, drivers: ['VER'] })
+  assert.match(content, /average qualifying position 5\.2 to 7\.7/)
 })
 
 await check('two way comparisons say who is ahead, including where lower is better', async () => {
