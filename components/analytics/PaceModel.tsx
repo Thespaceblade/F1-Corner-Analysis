@@ -64,8 +64,9 @@ export default function PaceModel() {
   return (
     <Section id="pace" title="Qualifying pace model">
       <p className="max-w-3xl text-sm text-subtext">
-        Predicts each driver&apos;s qualifying gap to pole before the session, from recent driver and team
-        form, last year&apos;s result at the same track and, on sprint weekends, sprint qualifying. Every
+        Predicts each driver&apos;s qualifying gap to pole before the session, from that
+        weekend&apos;s practice, recent driver and team form, last year&apos;s result at the same track and, on
+        sprint weekends, sprint qualifying. Every
         weekend from 2025 on is predicted by a model trained only on the weekends before it, so these
         numbers are what it would have scored live.
       </p>
@@ -213,10 +214,10 @@ export default function PaceModel() {
 
         <div className="lg:col-span-2">
           <h3 className="block-title">What drives the prediction</h3>
-          <p className="mb-2 text-xs text-subtext">Permutation importance: how much the error grows (percentage points) when a feature is shuffled. Measured on the latest season.</p>
+          <p className="mb-2 text-xs text-subtext">Permutation importance: how much the error grows (percentage points) when a feature is shuffled. Top 12 features, measured on the latest season.</p>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.importance} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+              <BarChart data={data.importance.slice(0, 12)} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
                 <CartesianGrid stroke={GRID} horizontal={false} />
                 <XAxis type="number" {...axisProps} />
                 <YAxis type="category" dataKey="label" {...axisProps} width={200} />

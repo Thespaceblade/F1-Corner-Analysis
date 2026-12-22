@@ -35,8 +35,8 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
   line fitted per stint to lap time against tyre age. Slope = degradation rate.
   Team rates are compared within the same race and compound.
 - `pace_model.py`: predicts each driver's qualifying gap to pole (% of pole time)
-  from recent driver and team form, last year's team result at the track and the
-  same weekend's sprint qualifying. Average of gradient boosted trees and a robust
+  from the same weekend's practice (`practice.py`), recent driver and team form, last
+  year's team result at the track and the same weekend's sprint qualifying. Average of gradient boosted trees and a robust
   (Huber) linear model. Drivers without an official time use their best valid lap.
   Validated walk-forward:
   each weekend from 2025 on is predicted by a model trained only on earlier
@@ -46,10 +46,19 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
 
 | Method | Mean abs. error | Rank corr. | Top 10 overlap |
 |---|---|---|---|
-| Model | 0.52% (about 0.44 s) | 0.81 | 8.3 / 10 |
+| Model | 0.46% (about 0.39 s) | 0.84 | 8.4 / 10 |
+| Without practice pace | 0.52% | 0.81 | 8.3 / 10 |
 | Trees alone (previous model) | 0.54% | 0.79 | 8.1 / 10 |
 | Team form baseline | 0.56% | 0.75 | 8.0 / 10 |
 | Last event baseline | 0.67% | 0.70 | 8.0 / 10 |
+
+### Practice pace
+
+`scripts/data_fetching/fetch_practice.py` stores each driver's best lap per tyre in FP1 to
+FP3 (`public/data/practice/{year}.json`, from OpenF1). The weekly ingest adds new rounds.
+Error fell from 0.468% to 0.435% in 2025 and from 0.578% to 0.483% in 2026. Every set
+of practice inputs tried on top of form beat the model without them in both seasons. Sprint weekends only
+have FP1, and practice did not clearly help there.
 
 ### Do corner speeds help?
 
@@ -59,7 +68,7 @@ events, weighted towards recent ones. Mean absolute error, same walk-forward che
 
 | Inputs added | 2025 | 2026 | Both |
 |---|---|---|---|
-| None (the model) | 0.468% | 0.578% | 0.524% |
+| None (the model before practice pace) | 0.468% | 0.578% | 0.524% |
 | Team minimum speed in slow, medium and fast corners | 0.453% | 0.586% | 0.521% |
 | The same, plus speed at the braking point | 0.453% | 0.585% | 0.521% |
 | Team minimum speed over all corners, plus speed at the braking point | 0.460% | 0.579% | 0.521% |

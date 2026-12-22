@@ -2,8 +2,8 @@
 
 Target: each driver's gap to pole in qualifying, as a percentage of the pole
 time. Every feature is built only from events that happened before the
-weekend being predicted (plus that weekend's sprint qualifying, which runs
-before the grand prix qualifying). The model is checked with walk-forward
+weekend being predicted, plus that weekend's practice and sprint qualifying,
+which run before the grand prix qualifying. The model is checked with walk-forward
 validation: for each test weekend it is trained on every earlier weekend
 only, so no future data leaks into a prediction.
 """
@@ -20,6 +20,7 @@ from sklearn.linear_model import HuberRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from . import practice as pr
 from .data_access import SessionKey, SessionStore
 
 MAX_GAP_PCT = 7.0  # beyond this the driver did not set a representative time
@@ -37,6 +38,7 @@ TEAM_ALIASES = {
 FEATURES = [
     "drvPrev", "drvEwm", "teamPrev", "teamEwm", "teamSeasonEwm", "mateDeltaEwm",
     "teamTrackLastYear", "sqGap", "roundNumber", "newRegs", "eventsInSeason",
+    *pr.FEATURES,
 ]
 FEATURE_LABELS = {
     "drvPrev": "Driver gap at last event",
@@ -50,6 +52,7 @@ FEATURE_LABELS = {
     "roundNumber": "Round of season",
     "newRegs": "New regulations year",
     "eventsInSeason": "Events run this season",
+    **pr.FEATURE_LABELS,
 }
 
 
@@ -90,8 +93,12 @@ def build_event_table(store: SessionStore, years=None) -> pd.DataFrame:
     return df
 
 
-def add_features(events: pd.DataFrame) -> pd.DataFrame:
-    """Build leak-free features for every grand prix qualifying row."""
+def add_features(events: pd.DataFrame, practice: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Build leak-free features for every grand prix qualifying row.
+
+    ``practice`` comes from ``practice.load_practice``. Without it the practice
+    columns are empty and the model runs on form alone.
+    """
     q = events[events["session"] == "Q"].copy()
     q = q[q["gapPct"] <= MAX_GAP_PCT]
     q["order"] = q["year"] * 100 + q["roundNumber"]
@@ -120,6 +127,10 @@ def add_features(events: pd.DataFrame) -> pd.DataFrame:
     sq = events[events["session"] == "SQ"][["driver", "year", "round", "gapPct"]].rename(columns={"gapPct": "sqGap"})
     sq = sq[sq["sqGap"] <= MAX_GAP_PCT]
     q = q.merge(sq, on=["driver", "year", "round"], how="left")
+
+    if practice is None:
+        practice = pd.DataFrame(columns=pr.COLUMNS).astype({"year": int, "best": float})
+    q = pr.add_practice_features(q, practice, MAX_GAP_PCT)
 
     q["newRegs"] = (q["year"] == 2026).astype(int)
     q["eventsInSeason"] = q.groupby("year")["order"].rank(method="dense") - 1

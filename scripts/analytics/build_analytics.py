@@ -24,6 +24,7 @@ import pandas as pd
 
 from . import braking_zones as bz
 from . import pace_model as pm
+from . import practice as pr
 from . import tyre_deg as td
 from .data_access import REPO_ROOT, get_store
 
@@ -144,7 +145,7 @@ def build_tyres(store, years) -> int:
 
 def build_pace(store, years, first_test_year: int) -> dict:
     events = pm.build_event_table(store, years=years)
-    feats = pm.add_features(events)
+    feats = pm.add_features(events, pr.load_practice())
     result = pm.walk_forward(feats, first_test_order=first_test_year * 100)
     pred = result.predictions
     _write("pace-model.json", {
