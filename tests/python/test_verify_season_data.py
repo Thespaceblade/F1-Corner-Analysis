@@ -187,6 +187,7 @@ def test_check_sessions_and_standings(data_dir):
     assert ("R2 saudi-arabia Q", "session file is not valid JSON") in errors
     warnings = {(i["where"], i["detail"]) for i in report.items if i["severity"] == "warning"}
     assert ("R2 saudi-arabia R", "no lap data") in warnings
+    assert ("R1 bahrain Q", "no qualifying times for any driver") in warnings
 
     standings = verify.Report()
     verify.check_standings(2024, ref, rebuilt, standings)
