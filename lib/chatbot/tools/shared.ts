@@ -213,8 +213,16 @@ export function resolveDrivers(input: unknown): string[] {
   return Array.from(new Set(list.filter((item) => String(item).trim()).map(resolveDriver)))
 }
 
+// Teams that changed name in 2026. People use either name for any year.
+const RENAMED_TEAMS = [
+  { until2025: 'stake', since2026: 'audi', names: ['sauber', 'kick sauber', 'stake', 'audi'] },
+  { until2025: 'visa-rb', since2026: 'racing-bulls', names: ['rb', 'visa rb', 'vcarb', 'racing bulls'] },
+]
+
 export function resolveTeam(input: unknown, year: number): string {
-  const text = normalize(String(input ?? ''))
+  const text = normalize(String(input ?? '')).replace(/ f1( team)?$/, '')
+  const renamed = RENAMED_TEAMS.find((team) => team.names.includes(text))
+  if (renamed) return year >= 2026 ? renamed.since2026 : renamed.until2025
   const teams = getSeasonTeams(year)
   const names = (team: (typeof teams)[number]) => [team.id, team.name, team.shortName, ...team.aliases].map(normalize)
   const exact = teams.filter((team) => names(team).includes(text))

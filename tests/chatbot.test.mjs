@@ -5,7 +5,7 @@ import { reliableClasses } from '../lib/chatbot/tools/analytics.ts'
 import { runTool, toolDefinitions } from '../lib/chatbot/tools/index.ts'
 import { qualifyingGap } from '../lib/chatbot/tools/season.ts'
 import { dropMisplaced, fastestLapCorners, joinGroups } from '../lib/chatbot/tools/session.ts'
-import { cornerGroups, findRound, resolveDriver } from '../lib/chatbot/tools/shared.ts'
+import { cornerGroups, findRound, resolveDriver, resolveTeam } from '../lib/chatbot/tools/shared.ts'
 import season from '../public/data/season-cache/2025.json'
 
 async function check(name, fn) {
@@ -39,6 +39,13 @@ await check('names people use find the right round', () => {
   // Two 2026 races were in Spain, so the model has to ask or choose.
   assert.equal(findRound(2026, 'Spain'), null)
   assert.equal(findRound(2025, 'Sepang'), null)
+})
+
+await check('renamed teams resolve under either name', () => {
+  assert.equal(resolveTeam('Sauber', 2026), 'audi')
+  assert.equal(resolveTeam('Audi', 2025), 'stake')
+  assert.equal(resolveTeam('RB', 2026), 'racing-bulls')
+  assert.equal(resolveTeam('Red Bull', 2026), 'red-bull')
 })
 
 await check('drivers resolve from codes, surnames and first names', () => {
