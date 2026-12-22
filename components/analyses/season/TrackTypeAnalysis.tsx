@@ -77,7 +77,7 @@ export default function TrackTypeAnalysis({
       for (const result of round.results) {
         const bucket = map.get(result.driverCode)?.[trackType]
         if (!bucket) continue
-        bucket.races++
+        if (result.status !== 'DNS') bucket.races++
         bucket.points += result.points
         if (result.status === 'DNF') bucket.dnfs++
         if (result.status === 'Finished') {

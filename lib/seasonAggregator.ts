@@ -113,7 +113,8 @@ export function calculateDriverStats(
   }).filter(r => r.raceResult || r.qualiResult)
   
   // Basic stats
-  const raceStarts = driverResults.filter(r => r.raceResult).length
+  const startedRaces = driverResults.filter(r => r.raceResult && r.raceResult.status !== 'DNS')
+  const raceStarts = startedRaces.length
   const finishedRaces = driverResults.filter(r => r.raceResult?.status === 'Finished')
   const dnfs = driverResults.filter(r => r.raceResult?.status === 'DNF').length
   
@@ -154,7 +155,7 @@ export function calculateDriverStats(
   
   // Consistency
   const finishingPositionStdDev = calculateStdDev(finishPositions)
-  const pointScoringRaces = driverResults.filter(r => (r.raceResult?.points ?? 0) > 0).length
+  const pointScoringRaces = startedRaces.filter(r => (r.raceResult?.points ?? 0) > 0).length
   const pointScoringRate = raceStarts > 0 ? (pointScoringRaces / raceStarts) * 100 : 0
   
   // Positions gained
@@ -251,13 +252,12 @@ export function calculateTeamStats(
       if (teamResults.every(r => r.points > 0)) doublePoints++
       if (statuses.every(s => s === 'DNF')) doubleDNF++
       
-      finishPositions.push(...positions)
-    } else if (teamResults.length === 1) {
-      const pos = teamResults[0].position
-      if (teamResults[0].status === 'Finished') {
-        finishPositions.push(pos)
-      }
     }
+
+    // Same rule as the driver average: only races the car finished.
+    finishPositions.push(
+      ...teamResults.filter(r => r.status === 'Finished').map(r => r.position)
+    )
   }
   
   const averageFinishingPosition = finishPositions.length > 0
