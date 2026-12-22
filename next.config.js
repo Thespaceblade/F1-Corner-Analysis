@@ -10,6 +10,7 @@ const nextConfig = {
     serverComponentsExternalPackages: ['@duckdb/node-api', '@duckdb/node-bindings'],
     outputFileTracingIncludes: {
       '/api/sessions/[year]/[round]/[session]': ['./node_modules/@duckdb/node-bindings-linux-*/**'],
+      '/api/chat': ['./node_modules/@duckdb/node-bindings-linux-*/**'],
       '/api/seasons/[year]/summary': ['./node_modules/@duckdb/node-bindings-linux-*/**'],
     },
   },

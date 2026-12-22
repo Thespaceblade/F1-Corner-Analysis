@@ -2,7 +2,7 @@
 // Supports Neon/Supabase/any managed Postgres via DATABASE_URL (or SUPABASE_DB_URL).
 // Enable by setting DATA_SOURCE=database.
 
-import { Pool, QueryResultRow } from 'pg'
+import { Pool, type QueryResultRow } from 'pg'
 
 let pool: Pool | null = null
 
