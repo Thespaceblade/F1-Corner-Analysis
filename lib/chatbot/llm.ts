@@ -43,13 +43,12 @@ export type CompleteChat = (
   allowTools: boolean,
 ) => Promise<ChatCompletionMessage>
 
-/** One model turn: either tool calls to run or the answer. */
+/** One model turn: either tool calls to run or text. Pass no tools for text only. */
 export const completeChat: CompleteChat = async (messages, tools, allowTools) => {
   const response = await getClient().chat.completions.create({
     model: process.env.AZURE_OPENAI_DEPLOYMENT as string,
     messages,
-    tools,
-    tool_choice: allowTools ? 'auto' : 'none',
+    ...(tools.length ? { tools, tool_choice: allowTools ? ('auto' as const) : ('none' as const) } : {}),
     temperature: 0.2,
     max_tokens: 700,
   })

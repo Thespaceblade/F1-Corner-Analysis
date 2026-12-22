@@ -2,7 +2,7 @@
 
 import type { ChatCompletionTool } from 'openai/resources/chat/completions'
 import { corneringStyle, qualifyingModel, tyreWear } from './analytics'
-import { circuitHistory, compareCars, compareDriversSeason, driverResults, raceWeekend, seasonSummary } from './season'
+import { circuitHistory, compareCars, compareDriversSeason, compareRookies, driverResults, raceWeekend, seasonSummary } from './season'
 import { cornerSpeeds, sessionPace, sprintResults } from './session'
 import { ToolInputError, type ToolArgs } from './shared'
 
@@ -27,15 +27,21 @@ const session = { type: 'string', enum: ['Q', 'R', 'SQ', 'S'], description: 'Q q
 const TOOLS: Record<string, Tool> = {
   compare_cars: {
     label: 'Car comparison',
-    description: 'Every team in a season ranked on points, wins, poles, reliability, raw qualifying pace, corner speed and tyre wear. Use for which car or team was best. Give two teams to learn where each is better.',
+    description: 'Every team in a season ranked on points, wins, poles, reliability, raw qualifying pace, corner speed and tyre wear, plus where each stood the season before. Use for which car or team was best, or why one rose or fell. Give two teams to learn where each is better.',
     parameters: { year, teams: { type: 'array', items: { type: 'string' }, description: 'Two teams to compare. Leave out to rank everyone.' }, ...span },
     run: compareCars,
   },
   compare_drivers: {
     label: 'Driver comparison',
-    description: 'Drivers over a season: points, wins, poles, averages, DNFs, how each did against the teammate, and who the rookies were. Use for best or worst driver, best rookie, standings, and teammate battles.',
+    description: 'Drivers over a season: points, wins, poles, averages, DNFs, and how each did against the teammate. Use for best, worst or overrated driver, standings, and teammate battles. Does not know who is a rookie.',
     parameters: { year, drivers, ...span },
     run: compareDriversSeason,
+  },
+  compare_rookies: {
+    label: 'Rookie comparison',
+    description: 'The rookies of a season and how each did. The only source for any question about rookies.',
+    parameters: { year },
+    run: compareRookies,
   },
   season_summary: {
     label: 'Season summary',
@@ -80,7 +86,7 @@ const TOOLS: Record<string, Tool> = {
   },
   corner_speeds: {
     label: 'Corner telemetry',
-    description: 'Corner speeds in one session. With corner: every driver ranked there. With two drivers: compared corner by corner. With neither: fastest three at each corner.',
+    description: 'Corner speeds in one session of one race, not a season. With corner: every driver ranked there. With two drivers: compared corner by corner. With neither: fastest three at each corner.',
     parameters: { year, round: race, session, corner: { type: 'integer', description: 'Turn number.' }, drivers },
     required: ['round'],
     run: cornerSpeeds,

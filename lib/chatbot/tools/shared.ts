@@ -116,6 +116,28 @@ export function turnCount(year: number, roundId: string): number | null {
   return corners?.length ? Math.max(...corners.map((corner) => corner.number)) : null
 }
 
+/** Windows sharing this many metres are read as one corner. */
+const SHARED_WINDOW_M = 30
+
+/**
+ * Official turns grouped into the corners telemetry can tell apart. Where two
+ * turns' windows overlap, such as a tight chicane, the slowest point of one can
+ * be credited to the other, so they only mean something together.
+ */
+export function cornerGroups(year: number, roundId: string): number[][] {
+  type Turn = { number: number; expectedDistanceRange?: { min: number; max: number } }
+  const tracks = tracksJson.tracks as Record<string, { corners?: Turn[] }>
+  const turns = [...(tracks[trackKey(year, roundId)]?.corners ?? [])].sort((a, b) => a.number - b.number)
+  const groups: number[][] = []
+  turns.forEach((turn, index) => {
+    const before = turns[index - 1]?.expectedDistanceRange
+    const own = turn.expectedDistanceRange
+    if (before && own && before.max - own.min >= SHARED_WINDOW_M) groups[groups.length - 1].push(turn.number)
+    else groups.push([turn.number])
+  })
+  return groups
+}
+
 function roundNames(year: number, entry: CalendarRound): string[] {
   const names = [entry.id, trackKey(year, entry.id), entry.name, entry.name.replace(/ Grand Prix$/i, ''), entry.location]
   return [...names, ...(CIRCUIT_ALIASES[entry.id] ?? [])].map(normalize)
@@ -216,7 +238,7 @@ export type Metric<T> = {
 
 const show = <T,>(metric: Metric<T>, value: number) => (metric.format ? metric.format(value) : String(value))
 
-/** "Wins: Mercedes 13, Red Bull 5, ..." best first. */
+/** "Wins, best first: Mercedes 13, Red Bull and Ferrari 2 each". Equal values share a place. */
 export function rankLines<T>(rows: T[], label: (row: T) => string, metrics: Metric<T>[]): string[] {
   return metrics.map((metric) => {
     const sorted = rows
@@ -225,7 +247,16 @@ export function rankLines<T>(rows: T[], label: (row: T) => string, metrics: Metr
         return typeof value === 'number' && Number.isFinite(value) ? [{ row, value }] : []
       })
       .sort((a, b) => (metric.better === 'higher' ? b.value - a.value : a.value - b.value))
-    return `${metric.name}, best first: ${sorted.map(({ row, value }) => `${label(row)} ${show(metric, value)}`).join(', ')}`
+    const places: Array<{ text: string; names: string[] }> = []
+    for (const { row, value } of sorted) {
+      const text = show(metric, value)
+      const last = places[places.length - 1]
+      if (last?.text === text) last.names.push(label(row))
+      else places.push({ text, names: [label(row)] })
+    }
+    const last = places[places.length - 1]
+    if (places.length > 1 && last.names.length > 3) last.names = ['everyone else']
+    return `${metric.name}, best first: ${places.map(({ text, names }) => `${names.join(' and ')} ${text}${names.length > 1 ? ' each' : ''}`).join(', ')}`
   })
 }
 
@@ -238,7 +269,8 @@ export function versusLines<T>(a: T, b: T, label: (row: T) => string, metrics: M
     if (typeof va !== 'number' || typeof vb !== 'number') continue
     const gap = metric.better === 'higher' ? va - vb : vb - va
     if (Math.abs(gap) <= (metric.tie ?? 0)) {
-      level.push(`${metric.name} (${show(metric, va)} and ${show(metric, vb)})`)
+      // No figures for a near tie: the model reads any difference as a lead.
+      level.push(va === vb ? `${metric.name} (${show(metric, va)} each)` : metric.name)
       continue
     }
     const [winner, loser] = gap > 0 ? [va, vb] : [vb, va]
@@ -247,6 +279,6 @@ export function versusLines<T>(a: T, b: T, label: (row: T) => string, metrics: M
   return [
     `${label(a)} is better on: ${ahead[0].join('; ') || 'nothing here'}.`,
     `${label(b)} is better on: ${ahead[1].join('; ') || 'nothing here'}.`,
-    level.length ? `Level or too close to call: ${level.join('; ')}.` : '',
+    level.length ? `Level, so neither is better on: ${level.join('; ')}.` : '',
   ].filter(Boolean)
 }

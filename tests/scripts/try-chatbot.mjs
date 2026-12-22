@@ -5,9 +5,10 @@
  *
  *   npm run chat:try                      the default questions
  *   npm run chat:try -- "Who won Monza?"  your own
- *   SHOW_DATA=1 npm run chat:try          also print what the tools returned
+ *   SHOW_DATA=1 npm run chat:try          also print what the tools returned, and
+ *                                         the draft when the check changed it
  */
-import { answerQuestion } from '../../lib/chatbot/agent.ts'
+import { answerQuestion, parseReply } from '../../lib/chatbot/agent.ts'
 import { completeChat } from '../../lib/chatbot/llm.ts'
 
 const DEFAULTS = [
@@ -29,9 +30,12 @@ const asked = process.argv.slice(2)
 for (const query of asked.length ? asked : DEFAULTS) {
   const calls = []
   let lookups = []
+  let draft = ''
   const logged = async (...args) => {
-    lookups = args[0].filter((message) => message.role === 'tool').map((message) => message.content)
+    const checking = !args[1].length
+    if (!checking) lookups = args[0].filter((message) => message.role === 'tool').map((message) => message.content)
     const reply = await completeChat(...args)
+    if (!checking) draft = parseReply(reply.content ?? '').answer
     for (const call of reply.tool_calls ?? []) calls.push(`${call.function.name} ${call.function.arguments}`)
     return reply
   }
@@ -41,6 +45,7 @@ for (const query of asked.length ? asked : DEFAULTS) {
     const reply = await answerQuestion({ query }, logged)
     console.log(`[${((Date.now() - started) / 1000).toFixed(1)} s] ${calls.join('; ') || 'no tools'}`)
     console.log(reply.answer)
+    if (process.env.SHOW_DATA && draft !== reply.answer) console.log(`--- draft before the check\n${draft}`)
     if (process.env.SHOW_DATA) console.log(`--- data\n${lookups.join('\n---\n')}\n--- end data`)
     console.log(`Next: ${reply.followUpSuggestions.join(' | ') || 'none'}`)
   } catch (error) {

@@ -13,10 +13,12 @@ import { fetchFromRemote, isRemoteDataEnabled } from '../../remoteData'
 import type { CornerMetrics, SessionLap, SessionPayload } from '../../sessionDataClient'
 import { loadSessionsIndexFromCache } from '../../sessionsIndexCache'
 import {
+  cornerGroups,
   driverLabel,
   lapTime,
   mean,
   median,
+  rankLines,
   resolveDrivers,
   resolveRound,
   resolveYear,
@@ -66,6 +68,7 @@ async function loadPayload(year: number, roundId: string, session: string, optio
 
 async function openSession(args: ToolArgs, options: LoadOptions) {
   const year = resolveYear(args.year)
+  if (!args.round) throw new ToolInputError('Give a race. For a whole season call compare_cars or cornering_style instead.')
   const info: CalendarRound = resolveRound(year, args.round)
   const session = String(args.session ?? 'Q').toUpperCase()
   const index = await loadSessionsIndexFromCache()
@@ -76,7 +79,7 @@ async function openSession(args: ToolArgs, options: LoadOptions) {
   }
   const payload = await loadPayload(year, info.id, session, options)
   if (!payload) throw new ToolInputError(`No ${SESSION_NAMES[session] ?? session} data for the ${name}.`)
-  return { payload, session, turns: turnCount(year, info.id), title: `${name}, ${SESSION_NAMES[session] ?? session}` }
+  return { payload, session, turns: turnCount(year, info.id), groups: cornerGroups(year, info.id), title: `${name}, ${SESSION_NAMES[session] ?? session}` }
 }
 
 const isTimed = (lap: SessionLap): lap is SessionLap & { lapTimeSeconds: number; lapNumber: number } =>
@@ -135,7 +138,16 @@ export async function sessionPace(args: ToolArgs): Promise<string> {
   const missing = wanted.filter((code) => !rows.some((row) => row.code === code))
   const results = payload.raceResults ?? []
   return [
-    `${title}. s1/s2/s3 are each driver's best sectors.${isRace ? ' median_pace is over clean green flag laps, not fuel or tyre corrected, and rows are in that order, not finishing order. stints = tyre compound and the laps it was used; each new stint is a tyre change.' : ''}`,
+    title,
+    ...rankLines(rows.slice(0, 5), (row) => driverLabel(row.code), isRace
+      ? [{ name: 'Race pace (median clean lap), top five', value: (row) => row.pace, better: 'lower', format: (value) => lapTime(value)! }]
+      : []),
+    ...rankLines(
+      [...rows].sort((a, b) => a.best!.lapTimeSeconds - b.best!.lapTimeSeconds).slice(0, 5),
+      (row) => driverLabel(row.code),
+      [{ name: 'Fastest single lap, top five', value: (row) => row.best!.lapTimeSeconds, better: 'lower', format: (value) => lapTime(value)! }],
+    ),
+    `s1/s2/s3 are each driver's best sectors.${isRace ? ' median_pace is over clean green flag laps, not fuel or tyre corrected. The best race pace is the lowest median, whoever won. stints = tyre compound and the laps it was used; each new stint is a tyre change.' : ''}`,
     missing.length ? `No laps for ${missing.map(driverLabel).join(', ')}.` : '',
     table(
       ['driver', ...(isRace ? ['finish', 'median_pace'] : []), 'best_lap', 'on_lap', 's1', 's2', 's3', isRace ? 'stints' : 'tyre'],
@@ -172,6 +184,18 @@ function cornersOnLap(records: CornerMetrics[], lapNumber: number): Map<number, 
   return out
 }
 
+/** Join turns that telemetry cannot tell apart, under the number of the first. */
+export function joinGroups(corners: Map<number, CornerPass>, groups: number[][]): Map<number, CornerPass> {
+  const out = new Map(corners)
+  for (const group of groups) {
+    if (group.length < 2) continue
+    const passes = group.flatMap((number) => corners.get(number) ?? [])
+    group.forEach((number) => out.delete(number))
+    if (passes.length) out.set(group[0], passes.reduce((slowest, pass) => (pass.min < slowest.min ? pass : slowest)))
+  }
+  return out
+}
+
 /** Each driver's corners on their fastest lap that has telemetry. */
 export function fastestLapCorners(payload: SessionPayload): Map<string, { lap: SessionLap; corners: Map<number, CornerPass> }> {
   const out = new Map<string, { lap: SessionLap; corners: Map<number, CornerPass> }>()
@@ -186,9 +210,9 @@ export function fastestLapCorners(payload: SessionPayload): Map<string, { lap: S
 
 export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   const wanted = resolveDrivers(args.drivers)
-  const corner = args.corner ? Number(args.corner) : null
+  const asked = args.corner ? Number(args.corner) : null
   // Asking about one corner still loads the field, so the answer can say where a driver ranks.
-  const { payload, title, turns } = await openSession(args, { corners: true, drivers: corner ? undefined : wanted })
+  const { payload, title, turns, groups } = await openSession(args, { corners: true, drivers: asked ? undefined : wanted })
   const byDriver = fastestLapCorners(payload)
   if (!byDriver.size) throw new ToolInputError(`No corner telemetry for the ${title}.`)
   // Sessions processed before the December 2026 corner fix number every detected
@@ -197,7 +221,12 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
   if (turns && highest > turns) {
     throw new ToolInputError(`Corner data for the ${title} is not matched to official turn numbers yet, so it cannot be used.`)
   }
-  const intro = `${title}, corner speeds in km/h on each driver's fastest lap. min = slowest point of the corner; a higher min means more speed carried through.`
+  for (const entry of byDriver.values()) entry.corners = joinGroups(entry.corners, groups)
+  const groupOf = (number: number) => groups.find((group) => group.includes(number)) ?? [number]
+  const name = (number: number) => groupOf(number).join('-')
+  const corner = asked === null ? null : groupOf(asked)[0]
+  const joined = groups.filter((group) => group.length > 1).map((group) => group.join('-'))
+  const intro = `${title}, corner speeds in km/h on each driver's fastest lap. min = slowest point of the corner; a higher min means more speed carried through.${joined.length ? ` Turns too close together to separate are read as one: ${joined.join(', ')}.` : ''}`
   const missing = wanted.filter((code) => !byDriver.has(code))
   const missingLine = missing.length ? `No corner telemetry for ${missing.map(driverLabel).join(', ')}.` : ''
 
@@ -210,10 +239,10 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
       .sort((a, b) => b.pass.min - a.pass.min)
     if (!rows.length) {
       const numbers = Array.from(new Set(Array.from(byDriver.values()).flatMap((entry) => Array.from(entry.corners.keys())))).sort((a, b) => a - b)
-      throw new ToolInputError(`No data for corner ${corner} at the ${title}. Corners with data: ${numbers.join(', ')}.`)
+      throw new ToolInputError(`No data for corner ${name(corner)} at the ${title}. Corners with data: ${numbers.map(name).join(', ')}.`)
     }
     return [
-      `${intro} Corner ${corner}, fastest first.`,
+      `${intro} Corner ${name(corner)}, fastest first.`,
       missingLine,
       table(
         ['rank', 'driver', 'min', 'entry', 'exit', 'braking_m', 'lap_time'],
@@ -241,7 +270,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
     return [
       intro,
       missingLine,
-      `Laps: ${present.map((code) => `${driverLabel(code)} ${lapTime(byDriver.get(code)!.lap.lapTimeSeconds)}`).join(', ')}.`,
+      `Laps: ${present.map((code) => `${driverLabel(code)} ${lapTime(byDriver.get(code)!.lap.lapTimeSeconds)}`).join(', ')}. A lap time also depends on the straights, so it is no proof of who was faster in corners.`,
       pair
         ? `${present[0]} carries more speed in ${diffs.filter((diff) => diff > 0).length} corners, ${present[1]} in ${diffs.filter((diff) => diff < 0).length}. On average ${present[(mean(diffs) ?? 0) >= 0 ? 0 : 1]} is ${round(Math.abs(mean(diffs) ?? 0), 1)} km/h faster.`
         : '',
@@ -249,7 +278,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
         ['corner', ...present.map((code) => `${code}_min`), ...(pair ? ['faster_here'] : [])],
         numbers.map((number) => {
           const values = present.map((code) => minAt(code, number))
-          return [number, ...values.map((value) => round(value, 1)), ...(pair ? [quicker(values[0], values[1])] : [])]
+          return [name(number), ...values.map((value) => round(value, 1)), ...(pair ? [quicker(values[0], values[1])] : [])]
         }),
       ),
     ]
@@ -270,7 +299,7 @@ export async function cornerSpeeds(args: ToolArgs): Promise<string> {
           })
           .sort((a, b) => b.min - a.min)
         const top = [0, 1, 2].map((index) => ranked[index] && `${ranked[index].code} ${round(ranked[index].min, 1)}`)
-        return [number, ...top, round(median(ranked.map((row) => row.min)), 1)]
+        return [name(number), ...top, round(median(ranked.map((row) => row.min)), 1)]
       }),
     ),
   ].join('\n')
