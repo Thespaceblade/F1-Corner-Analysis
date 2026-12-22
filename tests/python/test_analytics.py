@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from analytics import braking_zones as bz  # noqa: E402
 from analytics import pace_model as pm  # noqa: E402
+from analytics import practice as pr  # noqa: E402
 from analytics import tyre_deg as td  # noqa: E402
 from analytics.data_access import JsonSessionStore, SessionKey  # noqa: E402
 
@@ -104,6 +105,20 @@ def test_features_use_only_past_events():
         return f[f["order"] <= 202605].sort_values(["order", "driver"])[pm.FEATURES].reset_index(drop=True)
 
     pd.testing.assert_frame_equal(early(feats), early(changed))
+
+
+def test_practice_features_are_gaps_and_blank_without_laps():
+    ev = _events(2)
+    laps = [("FP1", "AAA", "SOFT", 100.0), ("FP1", "BBB", "SOFT", 101.0), ("FP2", "AAA", "HARD", 99.0),
+            ("FP2", "BBB", "SOFT", 120.0)]
+    practice = pd.DataFrame([{"year": 2025, "round": "r2", "session": s, "driver": d, "compound": c, "best": t}
+                             for s, d, c, t in laps])
+    f = pm.add_features(ev, practice).set_index(["roundNumber", "driver"])
+    assert f.loc[(2, "BBB"), "pracFP1"] == pytest.approx(1.0)
+    assert f.loc[(2, "BBB"), "pracBest"] == pytest.approx(100 * (101 / 99 - 1))
+    assert f.loc[(2, "AAA"), "pracLast"] == 0
+    assert np.isnan(f.loc[(2, "BBB"), "pracLast"])  # 21% off: no representative lap in the last session
+    assert f.loc[1, pr.FEATURES].isna().all().all()  # practice of one round never reaches another
 
 
 def test_walk_forward_trains_only_on_earlier_events_and_ranks_well():

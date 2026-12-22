@@ -121,6 +121,13 @@ jobs:
             --summary-json "$WORK/summary.json"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
+      # Practice pace only feeds the qualifying model, which runs without it, so a
+      # failure here is a warning and does not hold back the race data.
+      - name: Fetch practice pace
+        run: |
+          python scripts/data_fetching/fetch_practice.py --years ${{ steps.seasons.outputs.fetch }} \
+            || echo "::warning::Practice pace fetch failed. The pace model uses the rounds it already has."
+
       # Bronze is the raw record of what the APIs returned, so it is kept even
       # when the checks below fail. Append only: each run is its own ingest_date.
       - name: Archive raw API responses (bronze)
