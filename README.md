@@ -30,9 +30,10 @@ weekends and 181 sessions.
 | [Teams](app/teams) and [Drivers](app/drivers) | See how each team and driver performed at every circuit |
 | [Analysis](app/analysis) | Compare corner speed and braking, tyre wear curves, and the qualifying model's predictions |
 
-The chatbot, found on most pages, answers questions such as "Who was fastest at corner 8 at
-Monaco 2025?". Azure OpenAI works out what is being asked, and the answer is computed from
-the session data.
+The chatbot, found on most pages, is a Formula 1 expert with access to all of this data. Ask
+"Which car was the best this season?" or "Who was fastest through corner 8 at Monaco?". An Azure
+OpenAI model picks from 13 data tools (season form, results, lap times, corner telemetry, tyre
+wear, the pace model), reads what they return and writes the answer.
 
 ![Track map and lap times for the top three at the 2026 Abu Dhabi Grand Prix](.github/images/race.jpg)
 
@@ -162,6 +163,7 @@ of the site works without it. All data settings are listed in
 |---|---|
 | `npm run lint && npm run typecheck && npm run test:js` | Check the web code |
 | `python -m pytest tests/python` | Test the pipeline, analytics and dbt models |
+| `npm run chat:try -- "Who won Monza?"` | Ask the chatbot from the terminal with the live model |
 | `npm run data:gold` | Build and test the gold tables from `data/silver` |
 | `python -m scripts.analytics.build_analytics` | Rebuild the Analysis page data |
 

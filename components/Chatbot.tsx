@@ -2,30 +2,29 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import MarkdownMessage from './chatbot/MarkdownMessage'
-import ChatbotStructuredData from './chatbot/ChatbotStructuredData'
+import type { ChatError, ChatMessage, ChatResponse, PageContext } from '../lib/chatbot/types'
 
-type Message = {
-  role: 'user' | 'assistant'
-  content: string
-  data?: any
-  timestamp: Date
-}
-
-type ChatbotResponse = {
-  answer: string
-  data?: any
-  sources?: string[]
-  followUpSuggestions?: string[]
-  confidence?: number
+type Message = ChatMessage & {
+  followUps?: string[]
+  /** Shown to the visitor but never sent back to the model. */
+  failed?: boolean
 }
 
 type ChatbotProps = {
-  context?: {
-    track?: string
-    year?: number
-    session?: string
-    drivers?: string[]
-  }
+  context?: PageContext
+}
+
+const STARTERS = [
+  'Which car was the best this season?',
+  'Who was the best driver this season?',
+  'Who was fastest through corner 8 in Monaco qualifying?',
+]
+
+/** The conversation so far, without questions that got an error instead of an answer. */
+function answeredTurns(messages: Message[]): ChatMessage[] {
+  return messages
+    .filter((message, index) => !message.failed && !messages[index + 1]?.failed)
+    .map(({ role, content }) => ({ role, content }))
 }
 
 export default function Chatbot({ context }: ChatbotProps = {}) {
@@ -33,7 +32,6 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -43,7 +41,7 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
 
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, loading])
 
   useEffect(() => {
     if (isOpen && inputRef.current) {
@@ -54,69 +52,30 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
   const sendMessage = async (query: string) => {
     if (!query.trim() || loading) return
 
-    const userMessage: Message = {
-      role: 'user',
-      content: query,
-      timestamp: new Date(),
-    }
-
-    setMessages((prev) => [...prev, userMessage])
+    setMessages((prev) => [...prev, { role: 'user', content: query }])
     setInput('')
     setLoading(true)
-    setError(null)
 
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          query,
-          context: extractContext(messages),
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, history: answeredTurns(messages), page: context }),
       })
-
       if (!response.ok) {
-        throw new Error(`API error: ${response.status}`)
+        const problem = (await response.json().catch(() => null)) as ChatError | null
+        throw new Error(problem?.message || 'The assistant is not responding. Please try again.')
       }
-
-      const data: ChatbotResponse = await response.json()
-
-      const assistantMessage: Message = {
-        role: 'assistant',
-        content: data.answer,
-        data: data.data,
-        timestamp: new Date(),
-      }
-
-      setMessages((prev) => [...prev, assistantMessage])
+      const data = (await response.json()) as ChatResponse
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: data.answer, followUps: data.followUpSuggestions },
+      ])
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to get response'
-      setError(errorMessage)
-      const errorMsg: Message = {
-        role: 'assistant',
-        content: `Sorry, I encountered an error: ${errorMessage}. Please try again.`,
-        timestamp: new Date(),
-      }
-      setMessages((prev) => [...prev, errorMsg])
+      const content = err instanceof Error ? err.message : 'Something went wrong. Please try again.'
+      setMessages((prev) => [...prev, { role: 'assistant', content, failed: true }])
     } finally {
       setLoading(false)
-    }
-  }
-
-  const extractContext = (messages: Message[]): any => {
-    // Extract context from recent messages and page context
-    const recentMessages = messages.slice(-5) // Last 5 messages
-    return {
-      lastTrack: context?.track,
-      lastYear: context?.year,
-      lastSession: context?.session,
-      lastDriver: context?.drivers?.[0],
-      messages: recentMessages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
     }
   }
 
@@ -131,8 +90,9 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
 
   const clearChat = () => {
     setMessages([])
-    setError(null)
   }
+
+  const followUps = messages[messages.length - 1]?.followUps ?? []
 
   return (
     <>
@@ -175,7 +135,7 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
 
       {/* Chatbot Window */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 z-50 w-96 h-[600px] panel flex flex-col shadow-2xl">
+        <div className="fixed bottom-24 right-6 z-50 w-96 max-w-[calc(100vw-3rem)] h-[600px] max-h-[calc(100dvh-7.5rem)] panel flex flex-col shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between p-4 border-b border-[var(--border-clr)]">
             <div className="flex items-center gap-2">
@@ -196,10 +156,10 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-[var(--text-clr)]">
-                  F1 Corner Analyst
+                  F1 Expert
                 </h3>
                 <p className="text-xs text-[var(--subtext-clr)]">
-                  Ask me about corner performance
+                  Ask me anything about Formula 1
                 </p>
               </div>
             </div>
@@ -250,27 +210,18 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 && (
               <div className="text-center text-[var(--subtext-clr)] text-sm py-8">
-                <p className="mb-2">👋 Hello! I&apos;m your F1 corner analysis assistant.</p>
+                <p className="mb-2">Ask about any car, driver, race or corner since 2024.</p>
                 <p className="mb-4">Try asking me:</p>
                 <div className="space-y-2 text-left">
-                  <button
-                    onClick={() => handleSuggestionClick("Who was fastest at corner 8 at Monaco 2025?")}
-                    className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
-                  >
-                    &quot;Who was fastest at corner 8 at Monaco 2025?&quot;
-                  </button>
-                  <button
-                    onClick={() => handleSuggestionClick("Compare VER and HAM at corner 3")}
-                    className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
-                  >
-                    &quot;Compare VER and HAM at corner 3&quot;
-                  </button>
-                  <button
-                    onClick={() => handleSuggestionClick("Which corner is VER strongest at?")}
-                    className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
-                  >
-                    &quot;Which corner is VER strongest at?&quot;
-                  </button>
+                  {STARTERS.map((starter) => (
+                    <button
+                      key={starter}
+                      onClick={() => handleSuggestionClick(starter)}
+                      className="block w-full text-left p-2 rounded hover:bg-[var(--surface-bg)] text-xs text-[var(--accent-clr)] transition-colors"
+                    >
+                      {starter}
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -290,10 +241,7 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
                   {message.role === 'user' ? (
                     <p className="text-sm whitespace-pre-wrap">{message.content}</p>
                   ) : (
-                    <>
-                      <MarkdownMessage content={message.content} />
-                      {message.data && <ChatbotStructuredData data={message.data} />}
-                    </>
+                    <MarkdownMessage content={message.content} />
                   )}
                 </div>
               </div>
@@ -311,12 +259,6 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
               </div>
             )}
 
-            {error && (
-              <div className="text-red-400 text-xs text-center">
-                {error}
-              </div>
-            )}
-
             <div ref={messagesEndRef} />
           </div>
 
@@ -328,8 +270,9 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about corner performance..."
+                placeholder="Ask about F1..."
                 className="flex-1 input-slim text-sm"
+                maxLength={600}
                 disabled={loading}
               />
               <button
@@ -352,13 +295,13 @@ export default function Chatbot({ context }: ChatbotProps = {}) {
                 </svg>
               </button>
             </form>
-            {messages.length > 0 && messages[messages.length - 1]?.role === 'assistant' && (
+            {!loading && followUps.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
-                {messages[messages.length - 1]?.data?.followUpSuggestions?.slice(0, 2).map((suggestion: string, idx: number) => (
+                {followUps.map((suggestion) => (
                   <button
-                    key={idx}
+                    key={suggestion}
                     onClick={() => handleSuggestionClick(suggestion)}
-                    className="text-xs px-2 py-1 rounded bg-[var(--surface-bg)] text-[var(--accent-clr)] hover:bg-[var(--border-clr)] transition-colors"
+                    className="text-left text-xs px-2 py-1 rounded bg-[var(--surface-bg)] text-[var(--accent-clr)] hover:bg-[var(--border-clr)] transition-colors"
                   >
                     {suggestion}
                   </button>
