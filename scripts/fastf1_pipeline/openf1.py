@@ -128,6 +128,13 @@ def _laptime(text: str | None) -> pd.Timedelta:
         return pd.NaT
 
 
+def _quali_times(result: dict) -> dict[str, pd.Timedelta]:
+    """Q1/Q2/Q3 from an OpenF1 session_result row, whose duration is a list in qualifying."""
+    duration = result.get("duration")
+    parts = duration if isinstance(duration, list) else [duration]
+    return {q: _td(parts[i] if i < len(parts) else None) for i, q in enumerate(("Q1", "Q2", "Q3"))}
+
+
 # --------------------------------------------------------------- telemetry shim
 
 
@@ -290,12 +297,11 @@ class OpenF1Session:
                     "Q2": _laptime(r.get("Q2")),
                     "Q3": _laptime(r.get("Q3")),
                 })
+            self._fill_missing_quali_times(rows)
         if not rows:
             # Sprint qualifying (and anything Jolpica lacks) comes from OpenF1.
             for r in openf1("session_result", self.cache_dir, session_key=self.session_key):
                 num = int(r["driver_number"])
-                duration = r.get("duration")
-                parts = duration if isinstance(duration, list) else [duration, None, None]
                 status = "Disqualified" if r.get("dsq") else "Did not start" if r.get("dns") else "Retired" if r.get("dnf") else "Finished"
                 rows.append({
                     "DriverNumber": str(num),
@@ -305,11 +311,20 @@ class OpenF1Session:
                     "Status": status,
                     "Points": float(r.get("points") or 0),
                     "Laps": float(r.get("number_of_laps") or 0),
-                    "Q1": _td(parts[0] if len(parts) > 0 else None),
-                    "Q2": _td(parts[1] if len(parts) > 1 else None),
-                    "Q3": _td(parts[2] if len(parts) > 2 else None),
+                    **_quali_times(r),
                 })
         self.results = pd.DataFrame(rows)
+
+    def _fill_missing_quali_times(self, rows: list[dict]) -> None:
+        """Jolpica can list drivers with blank times (every driver at Miami 2025).
+        Take those times from OpenF1; Jolpica keeps the positions."""
+        untimed = [row for row in rows if all(pd.isna(row[q]) for q in ("Q1", "Q2", "Q3"))]
+        if not untimed:
+            return
+        results = openf1("session_result", self.cache_dir, session_key=self.session_key)
+        times = {str(int(r["driver_number"])): _quali_times(r) for r in results}
+        for row in untimed:
+            row.update(times.get(row["DriverNumber"], {}))
 
     def _track_status_intervals(self) -> list[tuple[pd.Timestamp, pd.Timestamp, str]]:
         msgs = sorted(openf1("race_control", self.cache_dir, session_key=self.session_key), key=lambda m: m["date"])
