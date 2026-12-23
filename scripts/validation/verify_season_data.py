@@ -15,6 +15,11 @@ Checks, per season:
 Writes reports/data-verification.md and reports/data-verification.json and exits
 non-zero when anything is wrong.
 
+Jolpica keeps correcting grid slots and statuses of old races. With --fetched (the
+backfill's --summary-json file) such a difference is a warning for a session that
+this run did not fetch, so it cannot block new data. Finishing order, points, laps
+and standings are errors for every session.
+
   python scripts/validation/verify_season_data.py --years 2024 2025 2026
 """
 
@@ -191,7 +196,8 @@ def check_calendar(year: int, ref: dict, report: Report, now: datetime) -> list[
     return local
 
 
-def compare_results(year: int, label: str, local: list[dict], remote: list[dict], report: Report, check: str) -> dict[str, float]:
+def compare_results(year: int, label: str, local: list[dict], remote: list[dict], report: Report, check: str,
+                    fetched: bool = True) -> dict[str, float]:
     local_by_code = {r.get("driverCode"): r for r in local}
     points: dict[str, float] = {}
     for row in remote:
@@ -203,6 +209,7 @@ def compare_results(year: int, label: str, local: list[dict], remote: list[dict]
             report.add(year, check, "error", label, f"{code} missing from local results")
             continue
         problems = []
+        corrections = []  # details Jolpica revises long after a race
         if int(row["position"]) != (mine.get("position") or 0):
             problems.append(f"position {mine.get('position')} vs {row['position']}")
         if num(mine.get("points")) != exp_points:
@@ -214,11 +221,15 @@ def compare_results(year: int, label: str, local: list[dict], remote: list[dict]
             if mine.get("gridPosition") == 0 and int(row["grid"]) >= len(remote):
                 report.add(year, check, "warning", f"{label} {code}", f"{grid} (pit lane start)")
             else:
-                problems.append(grid)
+                corrections.append(grid)
         if row.get("laps") is not None and mine.get("lapsCompleted") is not None and int(row["laps"]) != int(mine["lapsCompleted"]):
             problems.append(f"laps {mine.get('lapsCompleted')} vs {row['laps']}")
         if status_class(mine.get("status")) != status_class(row.get("status")):
-            problems.append(f"status {mine.get('status')!r} vs {row.get('status')!r}")
+            corrections.append(f"status {mine.get('status')!r} vs {row.get('status')!r}")
+        if fetched:
+            problems += corrections
+        elif corrections:
+            report.add(year, check, "warning", f"{label} {code}", "; ".join(corrections) + " (changed by Jolpica since our fetch)")
         if problems:
             report.add(year, check, "error", f"{label} {code}", "; ".join(problems))
     for code in local_by_code:
@@ -226,7 +237,14 @@ def compare_results(year: int, label: str, local: list[dict], remote: list[dict]
     return points
 
 
-def check_sessions(year: int, calendar: list[dict], ref: dict, report: Report) -> dict:
+def load_fetched(path: Path) -> set[tuple[int, int, str]]:
+    """(year, round, session) of every session in a backfill --summary-json file."""
+    return {(i["year"], i["round"], i["session"]) for i in json.loads(path.read_text()).get("fetched", [])}
+
+
+def check_sessions(year: int, calendar: list[dict], ref: dict, report: Report,
+                   fetched: set[tuple[int, int, str]] | None = None) -> dict:
+    """``fetched`` limits strict grid and status checks to those sessions; None means all."""
     driver_points: dict[str, float] = defaultdict(float)
     team_points: dict[str, float] = defaultdict(float)
     completed = 0
@@ -261,10 +279,11 @@ def check_sessions(year: int, calendar: list[dict], ref: dict, report: Report) -
             if not payload.get("laps"):
                 report.add(year, "coverage", "warning", where, "no lap data")
 
+            is_fetched = fetched is None or (year, rnd, code) in fetched
             if code == "R":
-                compare_results(year, f"R{rnd} {slug} race", payload.get("raceResults") or [], race_ref["Results"], report, "results")
+                compare_results(year, f"R{rnd} {slug} race", payload.get("raceResults") or [], race_ref["Results"], report, "results", is_fetched)
             elif code == "S" and sprint_ref:
-                compare_results(year, f"R{rnd} {slug} sprint", payload.get("raceResults") or [], sprint_ref["SprintResults"], report, "results")
+                compare_results(year, f"R{rnd} {slug} sprint", payload.get("raceResults") or [], sprint_ref["SprintResults"], report, "results", is_fetched)
             elif code == "Q" and quali_ref:
                 rows = payload.get("qualifyingResults") or []
                 mine = {r.get("driverCode"): r.get("position") for r in rows}
@@ -423,7 +442,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fresh", action="store_true", help="Ignore the local Jolpica cache.")
     parser.add_argument("--out", type=Path, default=ROOT / "reports")
     parser.add_argument("--skip-cache-check", action="store_true", help="Skip the season-cache stats check.")
+    parser.add_argument("--fetched", type=Path, help="The backfill's --summary-json file; see above.")
     args = parser.parse_args(argv)
+    fetched = load_fetched(args.fetched) if args.fetched else None
 
     now = datetime.now(timezone.utc)
     report = Report()
@@ -431,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Checking {year}...", flush=True)
         ref = load_reference(year, args.fresh)
         calendar = check_calendar(year, ref, report, now)
-        rebuilt = check_sessions(year, calendar, ref, report)
+        rebuilt = check_sessions(year, calendar, ref, report, fetched)
         check_standings(year, ref, rebuilt, report)
         if not args.skip_cache_check:
             check_season_cache(year, ref, report, now)
