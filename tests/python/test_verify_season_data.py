@@ -117,6 +117,28 @@ def test_pit_lane_start_listed_as_last_place_is_only_a_warning():
     assert severities(None, 2) == ["error"]
 
 
+def test_later_corrections_only_warn_for_sessions_this_run_did_not_fetch():
+    def items(fetched, **mine):
+        report = verify.Report()
+        remote = [official("VER", 1, 25), official("BOR", 2, 18, grid=1)]
+        rows = [local("VER", 1, 25), {**local("BOR", 2, 18), **mine}]
+        verify.compare_results(2026, "R6", rows, remote, report, "results", fetched)
+        return [(i["severity"], i["detail"].split(" ")[0]) for i in report.items]
+
+    correction = {"gridPosition": 16, "status": "Retired"}
+    assert items(True, **correction) == [("error", "grid")]
+    assert items(False, **correction) == [("warning", "grid")]
+    # Points and order are never waved through.
+    assert items(False, points=15) == [("error", "points")]
+    assert items(False, position=3, **correction) == [("warning", "grid"), ("error", "position")]
+
+
+def test_load_fetched(tmp_path):
+    path = tmp_path / "summary.json"
+    path.write_text(json.dumps({"fetched": [{"year": 2026, "round": 13, "session": "R", "slug": "italy"}]}))
+    assert verify.load_fetched(path) == {(2026, 13, "R")}
+
+
 def test_compare_results_falls_back_to_family_name_when_code_missing():
     report = verify.Report()
     remote = [{**official("VER", 1, 25), "Driver": {"familyName": "Verstappen"}}]

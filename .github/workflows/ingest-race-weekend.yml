@@ -202,7 +202,7 @@ jobs:
         run: |
           years="$(ls public/data | sed -n 's/^calendar\([0-9]\{4\}\)\.json$/\1/p' | tr '\n' ' ')"
           set +e
-          python scripts/validation/verify_season_data.py --years $years --fresh
+          python scripts/validation/verify_season_data.py --years $years --fresh --fetched "$WORK/summary.json"
           echo "exit=$?" >> "$GITHUB_OUTPUT"
 
       - name: Upload silver and gold
