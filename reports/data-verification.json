@@ -21,6 +21,20 @@
     "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
   },
   {
+    "year": 2024,
+    "check": "results",
+    "severity": "warning",
+    "where": "R3 australia race RUS",
+    "detail": "status 'Retired' vs 'Finished' (changed by Jolpica since our fetch)"
+  },
+  {
+    "year": 2024,
+    "check": "results",
+    "severity": "warning",
+    "where": "R20 mexico race OCO",
+    "detail": "grid 0 vs 20 (pit lane start)"
+  },
+  {
     "year": 2025,
     "check": "calendar",
     "severity": "warning",
@@ -40,6 +54,27 @@
     "severity": "warning",
     "where": "round 24 abu-dhabi",
     "detail": "location 'Yas Island', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2025,
+    "check": "results",
+    "severity": "warning",
+    "where": "R1 australia race OCO",
+    "detail": "grid 19 vs 18 (changed by Jolpica since our fetch)"
+  },
+  {
+    "year": 2025,
+    "check": "results",
+    "severity": "warning",
+    "where": "R1 australia race LAW",
+    "detail": "grid 18 vs 19 (changed by Jolpica since our fetch)"
+  },
+  {
+    "year": 2025,
+    "check": "results",
+    "severity": "warning",
+    "where": "R10 canada race NOR",
+    "detail": "status 'Retired' vs 'Finished' (changed by Jolpica since our fetch)"
   },
   {
     "year": 2026,
@@ -68,5 +103,19 @@
     "severity": "warning",
     "where": "round 23 abu-dhabi",
     "detail": "location 'Yas Marina', Jolpica says 'Abu Dhabi'"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "warning",
+    "where": "R6 monaco race BOR",
+    "detail": "grid 16 vs 23 (changed by Jolpica since our fetch)"
+  },
+  {
+    "year": 2026,
+    "check": "results",
+    "severity": "warning",
+    "where": "R9 great-britain race ALO",
+    "detail": "grid 21 vs 23 (changed by Jolpica since our fetch)"
   }
 ]
