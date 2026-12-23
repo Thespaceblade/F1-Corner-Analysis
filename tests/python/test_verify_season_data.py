@@ -104,6 +104,19 @@ def test_compare_results_flags_every_kind_of_mismatch():
     assert report.count() == 3
 
 
+def test_pit_lane_start_listed_as_last_place_is_only_a_warning():
+    def severities(stored, listed):
+        report = verify.Report()
+        mine = [local("VER", 1, 25), local("OCO", 2, 18, grid=stored)]
+        remote = [official("VER", 1, 25), official("OCO", 2, 18, grid=listed)]
+        verify.compare_results(2024, "R20", mine, remote, report, "results")
+        return [i["severity"] for i in report.items]
+
+    assert severities(0, 2) == ["warning"]
+    assert severities(0, 1) == ["error"]
+    assert severities(None, 2) == ["error"]
+
+
 def test_compare_results_falls_back_to_family_name_when_code_missing():
     report = verify.Report()
     remote = [{**official("VER", 1, 25), "Driver": {"familyName": "Verstappen"}}]

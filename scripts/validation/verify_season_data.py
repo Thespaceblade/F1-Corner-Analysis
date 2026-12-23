@@ -208,7 +208,13 @@ def compare_results(year: int, label: str, local: list[dict], remote: list[dict]
         if num(mine.get("points")) != exp_points:
             problems.append(f"points {mine.get('points')} vs {row['points']}")
         if row.get("grid") is not None and int(row["grid"]) != int(mine.get("gridPosition") or 0):
-            problems.append(f"grid {mine.get('gridPosition')} vs {row['grid']}")
+            grid = f"grid {mine.get('gridPosition')} vs {row['grid']}"
+            # 0 is a pit lane start. Jolpica sometimes rewrites it later as last
+            # place (Ocon, Mexico 2024), which says the same thing.
+            if mine.get("gridPosition") == 0 and int(row["grid"]) >= len(remote):
+                report.add(year, check, "warning", f"{label} {code}", f"{grid} (pit lane start)")
+            else:
+                problems.append(grid)
         if row.get("laps") is not None and mine.get("lapsCompleted") is not None and int(row["laps"]) != int(mine["lapsCompleted"]):
             problems.append(f"laps {mine.get('lapsCompleted')} vs {row['laps']}")
         if status_class(mine.get("status")) != status_class(row.get("status")):
