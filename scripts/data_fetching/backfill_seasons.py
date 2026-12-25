@@ -361,7 +361,19 @@ def main(argv: list[str] | None = None) -> int:
 
     for year in args.years:
         print(f"\n=== {year} ===", flush=True)
-        weekends = load_schedule(year)
+        try:
+            weekends = load_schedule(year)
+        except ValueError:  # FastF1 found no schedule in any of its sources
+            weekends = []
+        if not weekends:
+            # An empty schedule would wipe the calendar of a season we have.
+            if (DATA_DIR / f"calendar{year}.json").exists():
+                raise SystemExit(f"Could not load the {year} schedule.")
+            # January: the job already asks for the new year, but its schedule
+            # may not be out. The monitor's data check catches it if this is
+            # still the case once the season has started.
+            print(f"No {year} schedule published yet, nothing to fetch.")
+            continue
         calendar = build_calendar(year, weekends, now)
         changes = write_calendar(year, calendar, args.dry_run)
         print(f"calendar{year}.json: {len(weekends)} rounds, {len(changes)} change(s)")

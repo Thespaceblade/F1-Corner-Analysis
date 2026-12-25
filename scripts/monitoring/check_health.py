@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Health checks for the live site and the weekly ingest job.
 
-Run by .github/workflows/monitor.yml. Three checks:
+Run by .github/workflows/monitor.yml. Five checks:
 
   site    The home page loads, and a session request gets real rows back, which
           exercises the whole path (Container App, DuckDB, Blob storage).
@@ -9,8 +9,14 @@ Run by .github/workflows/monitor.yml. Three checks:
           site. The race calendar comes from Jolpica, so this also catches an
           ingest job that runs green but brings nothing in, a data PR nobody
           merged, and a new season the site has no calendar for.
+  chatbot The assistant answers who won the latest race on the site, names the
+          right driver, and looked the answer up. That covers the model, its
+          Azure login and the data tools. Costs one short model answer per run.
   ingest  The ingest workflow is enabled, its last finished run passed, and it
           has passed within INGEST_MAX_AGE_DAYS.
+  idle    main has had a commit within IDLE_WARN_DAYS. GitHub turns off cron
+          workflows in a public repo after 60 days without activity, this
+          monitor included, so the warning has to come before that.
 
 Problems go into one GitHub issue labelled "monitoring", assigned to the repo
 owner so GitHub emails them. The issue gets a comment only when the set of
@@ -48,6 +54,10 @@ GRACE_DAYS = 4
 # The longest normal gap between ingest runs is Tuesday to Monday. The rest is
 # slack, because GitHub can start scheduled runs many hours late.
 INGEST_MAX_AGE_DAYS = 9
+# GitHub does not say exactly what counts as repository activity. A commit on
+# the default branch does, so count from the last one.
+IDLE_LIMIT_DAYS = 60
+IDLE_WARN_DAYS = 45
 
 LABEL = "monitoring"
 ISSUE_TITLE = "Monitoring: the site or its race data needs attention"
@@ -74,18 +84,31 @@ class FetchError(Exception):
 # HTTP
 
 
-def fetch(url: str, attempts: int = 4, timeout: int = 90, wait: int = 15) -> str:
-    """GET a URL. The defaults leave room for a cold start of the scaled-to-zero app."""
+def error_message(exc: urllib.error.HTTPError) -> str:
+    """The "message" of a JSON error reply, such as the chat API's, in brackets."""
+    try:
+        message = json.loads(exc.read())["message"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    return f" ({message})" if isinstance(message, str) else ""
+
+
+def fetch(url: str, attempts: int = 4, timeout: int = 90, wait: int = 15, payload: dict | None = None) -> str:
+    """GET a URL, or POST a JSON payload. The defaults leave room for a cold start of the scaled-to-zero app."""
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"User-Agent": "site-monitor"}
+    if data:
+        headers["Content-Type"] = "application/json"
     error = FetchError(f"{url}: not tried")
     for attempt in range(attempts):
         if attempt:
             time.sleep(wait)
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": "site-monitor"})
+            request = urllib.request.Request(url, data=data, headers=headers)
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
-            error = FetchError(f"{url} returned HTTP {exc.code}", exc.code)
+            error = FetchError(f"{url} returned HTTP {exc.code}{error_message(exc)}", exc.code)
             if exc.code == 404:
                 break  # a retry will not change it
         except (OSError, ValueError) as exc:
@@ -200,6 +223,42 @@ def check_data(site: str, index: dict | None, now: datetime) -> Result:
     )
 
 
+def check_chatbot(site: str, index: dict | None) -> Result:
+    """Ask the assistant a question whose answer the site's own data gives."""
+    session = newest_session(index) if index else None
+    if session is None:
+        return Result("chatbot", UNKNOWN, "Not checked, because the site did not return a race to ask about.")
+    path = "/".join(session)
+    try:
+        race = fetch_json(f"{site}/api/sessions/{path}?summary=1")
+    except FetchError as exc:
+        return Result("chatbot", UNKNOWN, f"Not checked, because the race to ask about did not load: {exc}.")
+    winner = next((row.get("driverCode") for row in race.get("raceResults") or [] if row.get("position") == 1), None)
+    if not winner:
+        return Result("chatbot", UNKNOWN, f"Not checked, because the site has no winner for {path}.")
+    event = ((race.get("meta") or {}).get("event") or {}).get("name") or session[1].replace("-", " ").title()
+    question = f"Who won the {session[0]} {event}? Include the driver's three letter code."
+
+    problem = ""
+    # The model words each answer afresh, so one odd reply is not an outage.
+    for _ in range(2):
+        try:
+            # A minute between tries lets a rate limit clear.
+            reply = fetch_json(f"{site}/api/chat", payload={"query": question}, attempts=3, timeout=120, wait=60)
+        except FetchError as exc:
+            return Result("chatbot", FAIL, f"The assistant did not answer: {exc}.")
+        answer = str(reply.get("answer") or "").strip()
+        if not answer:
+            problem = "The assistant sent an empty answer."
+        elif not reply.get("sources"):
+            problem = "The assistant answered without looking anything up in the site's data."
+        elif not re.search(rf"\b{re.escape(winner)}\b", answer):
+            problem = f"Asked who won the {session[0]} {event} ({winner}), the assistant said: {' '.join(answer.split())[:200]}"
+        else:
+            return Result("chatbot", OK, f"Named the right winner of the {session[0]} {event}.")
+    return Result("chatbot", FAIL, problem)
+
+
 def check_ingest(now: datetime) -> Result:
     try:
         workflow = github("GET", f"actions/workflows/{INGEST_WORKFLOW}")
@@ -223,6 +282,24 @@ def check_ingest(now: datetime) -> Result:
     if age > timedelta(days=INGEST_MAX_AGE_DAYS):
         return Result("ingest", FAIL, f"The ingest has not run for {age.days} days. Last run: {passed['html_url']}")
     return Result("ingest", OK, f"Last run passed on {passed['created_at'][:10]}.")
+
+
+def check_idle(now: datetime) -> Result:
+    try:
+        commit = github("GET", "commits?per_page=1")[0]
+    except FetchError as exc:
+        return Result("idle", UNKNOWN, f"{exc}.")
+    last = datetime.fromisoformat(commit["commit"]["committer"]["date"].replace("Z", "+00:00"))
+    age = now - last
+    cutoff = f"{last + timedelta(days=IDLE_LIMIT_DAYS):%Y-%m-%d}"
+    if age < timedelta(days=IDLE_WARN_DAYS):
+        return Result("idle", OK, f"Last commit on main was on {last:%Y-%m-%d}. Without another, GitHub turns the schedules off around {cutoff}.")
+    return Result(
+        "idle",
+        FAIL,
+        f"Nothing has been merged for {age.days} days. Around {cutoff} GitHub turns off the scheduled ingest and this "
+        "monitor. Merge any PR into main before then to start the 60 days again.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     site = (os.environ.get("SITE_URL") or DEFAULT_SITE_URL).rstrip("/")
     now = datetime.now(timezone.utc)
     site_result, index = check_site(site)
-    results = [site_result, check_data(site, index, now), check_ingest(now)]
+    results = [site_result, check_data(site, index, now), check_chatbot(site, index), check_ingest(now), check_idle(now)]
 
     table = results_table(results)
     print(table)
