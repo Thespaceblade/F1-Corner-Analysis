@@ -28,6 +28,17 @@ function rows(content, header) {
   return out
 }
 
+/** Race wins of one driver over another in 2025 when both finished, counted from the results.
+ *  Not hardcoded: a later correction to one result (say, retired to finished) moves it. */
+function raceRecord(a, b) {
+  const record = { won: 0, lost: 0 }
+  for (const { results } of season.rounds) {
+    const [mine, theirs] = [a, b].map((code) => results.find((result) => result.driverCode === code && result.status === 'Finished'))
+    if (mine && theirs) record[mine.position < theirs.position ? 'won' : 'lost'] += 1
+  }
+  return record
+}
+
 await check('names people use find the right round', () => {
   const cases = [
     [2025, 'Silverstone', 'great-britain'], [2025, 'Spa', 'belgium'], [2025, 'São Paulo GP', 'brazil'],
@@ -66,8 +77,9 @@ await check('season totals match the season cache', async () => {
 
 await check('teammate records are sentences that mirror each other', async () => {
   const { content } = await call('compare_drivers', { year: 2025, drivers: ['NOR', 'PIA'] })
-  assert.match(content, /^Lando Norris \(NOR\) against Oscar Piastri \(PIA\): won qualifying 13-11, won races 12-8, typically 0\.030s faster/m)
-  assert.match(content, /^Oscar Piastri \(PIA\) against Lando Norris \(NOR\): lost qualifying 11-13, lost races 8-12, typically 0\.030s slower/m)
+  const { won, lost } = raceRecord('NOR', 'PIA')
+  assert.match(content, new RegExp(`^Lando Norris \\(NOR\\) against Oscar Piastri \\(PIA\\): won qualifying 13-11, won races ${won}-${lost}, typically 0\\.030s faster`, 'm'))
+  assert.match(content, new RegExp(`^Oscar Piastri \\(PIA\\) against Lando Norris \\(NOR\\): lost qualifying 11-13, lost races ${lost}-${won}, typically 0\\.030s slower`, 'm'))
 })
 
 await check('overrated and underrated candidates follow the teammate record', async () => {
@@ -91,10 +103,13 @@ await check('two way comparisons say who is ahead, including where lower is bett
   const [norris, verstappen] = ['Lando Norris (NOR)', 'Max Verstappen (VER)'].map((name) => content.split('\n').find((line) => line.startsWith(`${name} is better on`)))
   assert.match(norris, /points \(423 against 421\)/)
   assert.match(verstappen, /wins \(8 against 7\)/)
-  assert.match(verstappen, /fewer DNFs \(1 against 2\)/)
+  const { NOR, VER } = season.drivers
+  if (NOR.dnfs > VER.dnfs) assert.ok(verstappen.includes(`fewer DNFs (${VER.dnfs} against ${NOR.dnfs})`), verstappen)
+  else assert.match(content, new RegExp(`^Level, .*fewer DNFs \\(${VER.dnfs} each\\)`, 'm'))
   assert.doesNotMatch(norris, /DNFs/)
-  // Not 12-8, which is Norris against Piastri.
-  assert.match(norris, /races against each other when both finished \(11 against 9\)/)
+  // Their own record, not the one of Norris against Piastri.
+  const { won, lost } = raceRecord('NOR', 'VER')
+  assert.ok(won > lost && norris.includes(`races against each other when both finished (${won} against ${lost})`), norris)
   const cars = (await call('compare_cars', { year: 2026, teams: ['Mercedes', 'red bull'] })).content
   assert.match(cars, /^Mercedes is better on: .*Fewest DNFs \(4 against 6\)/m)
 })

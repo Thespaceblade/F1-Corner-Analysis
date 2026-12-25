@@ -8,7 +8,7 @@ Corner-by-corner analysis of Formula 1 telemetry, from raw API responses to a li
 website. It covers every qualifying, sprint and race session from 2024 to 2026: 71 race
 weekends and 181 sessions.
 
-**[Open the live site](https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io)**
+**[Open the live site](https://f1.jasonindata.com)**
 (it scales to zero when idle, so the first load can take a few seconds)
 
 ![Home page with a 3D map of the latest circuit](.github/images/home.jpg)
