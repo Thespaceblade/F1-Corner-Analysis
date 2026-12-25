@@ -1,4 +1,10 @@
-# F1 Corner Analysis
+<a href="https://f1.jasonindata.com">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/images/cover.jpg">
+    <source type="image/avif" srcset=".github/images/cover.avif">
+    <img src=".github/images/cover.webp" width="100%" alt="F1 Corner Analysis: every lap, taken apart one corner at a time">
+  </picture>
+</a>
 
 [![CI](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/ci.yml)
 [![Deploy](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/deploy-azure.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/deploy-azure.yml)
