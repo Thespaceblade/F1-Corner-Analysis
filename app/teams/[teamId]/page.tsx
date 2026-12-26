@@ -1,9 +1,10 @@
 import TeamDetailPage from '../../../components/TeamDetailPage'
 
 type TeamDetailRouteProps = {
-  params: { teamId: string }
+  params: Promise<{ teamId: string }>
 }
 
-export default function TeamDetailRoutePage({ params }: TeamDetailRouteProps) {
-  return <TeamDetailPage teamId={params.teamId} />
+export default async function TeamDetailRoutePage({ params }: TeamDetailRouteProps) {
+  const { teamId } = await params
+  return <TeamDetailPage teamId={teamId} />
 }

@@ -1,9 +1,10 @@
 import DriverDetailPage from '../../../components/DriverDetailPage'
 
 type DriverDetailRouteProps = {
-  params: { driverCode: string }
+  params: Promise<{ driverCode: string }>
 }
 
-export default function DriverDetailRoutePage({ params }: DriverDetailRouteProps) {
-  return <DriverDetailPage driverCode={params.driverCode} />
+export default async function DriverDetailRoutePage({ params }: DriverDetailRouteProps) {
+  const { driverCode } = await params
+  return <DriverDetailPage driverCode={driverCode} />
 }

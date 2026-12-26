@@ -46,12 +46,15 @@ function blobBaseUrl(): string | null {
   return url && url.length > 0 ? url.replace(/\/$/, '') : null
 }
 
+// These folders are set at runtime and are never part of the build. The
+// turbopackIgnore comments stop output tracing from copying the whole project
+// into the standalone server because of them.
 function localRoot(): string {
-  return path.resolve(process.env.PARQUET_DIR || path.join(process.cwd(), 'data', 'silver'))
+  return path.resolve(/* turbopackIgnore: true */ process.env.PARQUET_DIR || path.join(process.cwd(), 'data', 'silver'))
 }
 
 function cacheRoot(): string {
-  return path.resolve(process.env.PARQUET_CACHE_DIR || path.join(os.tmpdir(), 'f1-parquet'))
+  return path.resolve(/* turbopackIgnore: true */ process.env.PARQUET_CACHE_DIR || path.join(os.tmpdir(), 'f1-parquet'))
 }
 
 function cacheTtlMs(): number {
@@ -184,7 +187,7 @@ function errorText(error: unknown): string {
 /** Absolute local path of a dataset file, downloading it from Blob first when needed. */
 async function resolveFile(rel: string): Promise<string> {
   if (!blobBaseUrl()) {
-    const file = path.join(localRoot(), rel)
+    const file = path.join(/* turbopackIgnore: true */ localRoot(), rel)
     if (!(await statOrNull(file))) throw new ParquetNotFoundError(`No Parquet file at ${file}`)
     return file
   }

@@ -11,7 +11,7 @@ type CornerTooltipProps = {
   y: number
   viewBox: { minX: number; minY: number; w: number; h: number }
   selectedDrivers?: string[]
-  svgContainerRef?: React.RefObject<HTMLDivElement>
+  svgContainerRef?: React.RefObject<HTMLDivElement | null>
 }
 
 export default function CornerTooltip({

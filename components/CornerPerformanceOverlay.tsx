@@ -217,7 +217,7 @@ export function CornerTooltipPortal({
   cornerPerformance?: Record<number, CornerPerformance>
   viewBox: { minX: number; minY: number; w: number; h: number }
   selectedDrivers: string[]
-  svgContainerRef?: React.RefObject<HTMLDivElement>
+  svgContainerRef?: React.RefObject<HTMLDivElement | null>
 }) {
   if (hoveredCorner === null || !cornerPerformance?.[hoveredCorner] || selectedDrivers.length === 0) {
     return null
