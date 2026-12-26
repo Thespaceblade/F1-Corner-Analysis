@@ -7,6 +7,7 @@ import CustomSelect from './CustomSelect'
 import { getAvailableDriversForTrack } from '../lib/trackDrivers'
 import type { SessionPayload } from '../lib/sessionDataClient'
 import { getDriverPhoto } from '../lib/driverPhotos'
+import { getClassifiedDrivers } from '../lib/sessionRanking'
 
 type ToolbarProps = {
   mode?: 'race' | 'season'
@@ -270,17 +271,8 @@ export default function Toolbar({
 
   /** Session classification order (P1 → last), used for Top N presets */
   const rankedDriverCodes = useMemo(() => {
-    const isQualifying = selectedSession === 'Q' || selectedSession === 'SQ'
-    const results = isQualifying
-      ? sessionData?.qualifyingResults
-      : sessionData?.raceResults
-
-    if (results && results.length > 0) {
-      return [...results]
-        .filter((r) => r.driverCode && r.position != null && r.position > 0)
-        .sort((a, b) => (a.position ?? 999) - (b.position ?? 999))
-        .map((r) => r.driverCode.toUpperCase())
-    }
+    const classified = getClassifiedDrivers(sessionData, selectedSession)
+    if (classified.length > 0) return classified
 
     // Fallback when results aren't loaded yet: session drivers / track roster
     if (sessionData?.drivers) {
@@ -294,9 +286,7 @@ export default function Toolbar({
     availableDriversForTrack,
     filteredTeams,
     selectedSession,
-    sessionData?.drivers,
-    sessionData?.qualifyingResults,
-    sessionData?.raceResults,
+    sessionData,
   ])
 
   const allDriverCodes = useMemo(() => {
@@ -411,8 +401,8 @@ export default function Toolbar({
             onChange={(v) => onYearChangeAction(Number(v))}
             placeholder="Select Year"
             placeholderValue={0}
-            className="w-[88px] sm:w-[100px]"
-            minWidth="88px"
+            className="w-[104px]"
+            minWidth="104px"
           />
         </div>
       </div>
@@ -508,7 +498,7 @@ export default function Toolbar({
             <div className="text-xs text-gray-500 mt-0.5 hidden sm:block">Click logo · pick drivers</div>
           </div>
 
-          <div className="min-w-0 flex-1 flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto scrollbar-hide">
+          <div className="min-w-0 flex-1 flex items-center gap-2 sm:gap-1.5 flex-wrap sm:flex-nowrap sm:overflow-x-auto scrollbar-hide">
             {filteredTeams.length === 0 ? (
               <span className="text-xs text-gray-500">Select a track to see teams</span>
             ) : (
@@ -526,7 +516,7 @@ export default function Toolbar({
                 return (
                   <div
                     key={team.id}
-                    className="relative shrink min-w-[1.75rem] max-w-[2.75rem] basis-0 flex-1"
+                    className="relative w-10 flex-none sm:w-auto sm:shrink sm:min-w-[1.75rem] sm:max-w-[2.75rem] sm:basis-0 sm:grow"
                   >
                     <button
                       ref={(el) => {
@@ -534,7 +524,7 @@ export default function Toolbar({
                       }}
                       type="button"
                       onClick={() => setActiveTeam(isOpen ? null : team.id)}
-                      className="chip relative aspect-square w-full p-0 flex items-center justify-center"
+                      className="chip relative aspect-square w-full p-0 max-sm:!px-1.5 flex items-center justify-center"
                       style={{ backgroundColor: team.color }}
                       title={team.name}
                     >

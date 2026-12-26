@@ -58,7 +58,7 @@ export const trackInfo: Record<string, TrackInfo> = {
     firstGrandPrix: 2021,
     funFacts: [
       'Fastest street circuit in Formula 1',
-      'Over 27 corners, the most of any circuit',
+      '27 corners, the most of any circuit',
       'Raced at night along the Red Sea coastline'
     ]
   },
@@ -99,7 +99,7 @@ export const trackInfo: Record<string, TrackInfo> = {
   'spain': {
     location: 'Barcelona, Spain',
     elevationChange: '33 meters',
-    trackLength: '4.675 km',
+    trackLength: '4.657 km',
     firstGrandPrix: 1991,
     funFacts: [
       'Home to most F1 testing',
@@ -110,7 +110,7 @@ export const trackInfo: Record<string, TrackInfo> = {
   'barcelona-catalunya': {
     location: 'Barcelona, Spain',
     elevationChange: '33 meters',
-    trackLength: '4.675 km',
+    trackLength: '4.657 km',
     firstGrandPrix: 1991,
     funFacts: [
       'Circuit de Barcelona-Catalunya remains on the 2026 calendar as its own standalone round',
@@ -125,7 +125,7 @@ export const trackInfo: Record<string, TrackInfo> = {
     firstGrandPrix: 1978,
     funFacts: [
       'Located on Île Notre-Dame, an artificial island',
-      'Known as the "Wall of Champions" at the final chicane',
+      'Home of the "Wall of Champions" at the final chicane',
       'Often produces exciting races with multiple overtaking opportunities'
     ]
   },
@@ -194,7 +194,7 @@ export const trackInfo: Record<string, TrackInfo> = {
       'Known as the "Temple of Speed"',
       'Fastest track on the calendar with average speeds over 260 km/h',
       'Historic track with the famous Parabolica corner',
-      'Only circuit to host F1 every year since 1950'
+      'Has hosted a Grand Prix every year since 1950 except 1980'
     ]
   },
   'azerbaijan': {
@@ -211,12 +211,12 @@ export const trackInfo: Record<string, TrackInfo> = {
   'singapore': {
     location: 'Singapore',
     elevationChange: 'Minimal',
-    trackLength: '5.063 km',
+    trackLength: '4.927 km',
     firstGrandPrix: 2008,
     funFacts: [
       'First night race in Formula 1 history',
       'Physically demanding race due to heat and humidity',
-      '23 corners make it one of the most technical tracks',
+      '19 corners make it one of the most technical tracks',
       'Raced around Marina Bay with stunning city views'
     ]
   },
@@ -284,7 +284,7 @@ export const trackInfo: Record<string, TrackInfo> = {
     funFacts: [
       'Street circuit on the Las Vegas Strip',
       'Raced at night with the city lights as backdrop',
-      'Longest straight on the calendar at 1.9 km',
+      'A 1.9 km flat-out run down the Strip',
       'Features tight sections around famous landmarks'
     ]
   },
@@ -294,7 +294,7 @@ export const trackInfo: Record<string, TrackInfo> = {
     trackLength: '5.419 km',
     firstGrandPrix: 2021,
     funFacts: [
-      'Built for the 2022 FIFA World Cup',
+      'Opened in 2004 and hosted MotoGP long before its first Formula 1 race',
       'Raced at night under floodlights',
       'Fast, flowing layout with multiple high-speed sections',
       'Located in the Lusail Sports Complex'
