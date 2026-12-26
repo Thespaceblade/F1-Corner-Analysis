@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import threading
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from conftest import load_script
@@ -28,7 +31,12 @@ def pages(monkeypatch):
     """URL to JSON payload. An exception as the value is raised, a missing URL is a 404."""
     table = {
         f"{SITE}/api/sessions/index": INDEX,
-        f"{SITE}/api/sessions/2026/abu-dhabi/R?summary=1": {"drivers": {"VER": {}}},
+        f"{SITE}/api/sessions/2026/abu-dhabi/R?summary=1": {
+            "meta": {"event": {"name": "Abu Dhabi Grand Prix"}},
+            "drivers": {"VER": {}},
+            "raceResults": [{"position": 2, "driverCode": "NOR"}, {"position": 1, "driverCode": "VER"}],
+        },
+        f"{SITE}/api/chat": {"answer": "Max Verstappen (VER) won.", "sources": ["Race results"]},
         f"{SITE}/data/calendar2026.json": CALENDAR,
         f"{health.JOLPICA}/2026/races.json?limit=100": schedule(race(22, "2026-11-29"), race(23, "2026-12-06")),
     }
@@ -107,6 +115,70 @@ def test_ingest(monkeypatch, state, runs, expected):
         health, "github", lambda method, path: {"workflow_runs": listed} if "/runs" in path else {"state": state, "html_url": "wf"}
     )
     assert health.check_ingest(NOW).status == expected
+
+
+def test_chatbot_names_the_winner(pages):
+    assert health.check_chatbot(SITE, INDEX).status == "ok"
+
+
+@pytest.mark.parametrize(
+    ("reply", "detail"),
+    [
+        ({"answer": "Lando Norris (NOR) won.", "sources": ["Race results"]}, "NOR"),
+        ({"answer": "Max Verstappen (VER) won.", "sources": []}, "without looking"),
+        ({"answer": "", "sources": []}, "empty"),
+        (health.FetchError("HTTP 503 (The assistant is not set up on this server.)", 503), "not set up"),
+    ],
+)
+def test_broken_chatbot(pages, reply, detail):
+    pages[f"{SITE}/api/chat"] = reply
+    result = health.check_chatbot(SITE, INDEX)
+    assert result.status == "fail" and detail in result.detail
+
+
+def test_one_odd_chatbot_answer_is_not_a_problem(pages, monkeypatch):
+    replies = [{"answer": "Not sure.", "sources": ["x"]}, {"answer": "VER won.", "sources": ["x"]}]
+    monkeypatch.setattr(health, "fetch_json", lambda url, **kw: replies.pop(0) if url.endswith("/chat") else pages[url])
+    assert health.check_chatbot(SITE, INDEX).status == "ok"
+
+
+def test_chatbot_is_not_blamed_for_a_site_problem(pages):
+    assert health.check_chatbot(SITE, None).status == "unknown"
+    pages[f"{SITE}/api/sessions/2026/abu-dhabi/R?summary=1"] = health.FetchError("HTTP 500", 500)
+    assert health.check_chatbot(SITE, INDEX).status == "unknown"
+
+
+def test_fetch_posts_json_and_reports_the_error_message():
+    seen = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen["type"] = self.headers["Content-Type"]
+            seen["body"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            self.send_response(503)
+            self.end_headers()
+            self.wfile.write(b'{"error": "Not configured", "message": "Not set up."}')
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.handle_request, daemon=True).start()
+    with pytest.raises(health.FetchError, match=r"HTTP 503 \(Not set up\.\)") as caught:
+        health.fetch(f"http://127.0.0.1:{server.server_port}/api/chat", attempts=1, payload={"query": "hi"})
+    server.server_close()
+    assert caught.value.code == 503
+    assert seen == {"type": "application/json", "body": {"query": "hi"}}
+
+
+@pytest.mark.parametrize(("last", "expected"), [("2026-12-20", "ok"), ("2026-11-07", "ok"), ("2026-11-05", "fail")])
+def test_idle_repo(monkeypatch, last, expected):
+    commit = {"commit": {"committer": {"date": f"{last}T12:00:00Z"}}}
+    monkeypatch.setattr(health, "github", lambda method, path: [commit])
+    result = health.check_idle(NOW)
+    assert result.status == expected
+    if expected == "fail":
+        assert "2027-01-04" in result.detail
 
 
 class FakeIssues:

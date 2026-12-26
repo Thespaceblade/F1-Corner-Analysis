@@ -151,3 +151,25 @@ def test_session_is_good(data_dir, code, payload, good):
 
 def test_session_is_good_missing_file(data_dir):
     assert backfill.session_is_good(2024, "bahrain", "R") is False
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_unpublished_schedule(data_dir, monkeypatch, empty):
+    """January: the new year has no schedule yet, which is not a failure."""
+
+    def no_schedule(year):
+        if empty:
+            return []
+        raise ValueError("Failed to load any schedule data.")
+
+    monkeypatch.setattr(backfill, "load_schedule", no_schedule)
+    summary = data_dir / "summary.json"
+    assert backfill.main(["--years", "2027", "--summary-json", str(summary)]) == 0
+    assert json.loads(summary.read_text()) == {"calendar_changes": [], "fetched": [], "failed": []}
+    assert not (data_dir / "calendar2027.json").exists()
+
+    # For a season we already have, it is one, and the calendar stays as it was.
+    (data_dir / "calendar2026.json").write_text('{"rounds": []}')
+    with pytest.raises(SystemExit, match="2026 schedule"):
+        backfill.main(["--years", "2026"])
+    assert (data_dir / "calendar2026.json").read_text() == '{"rounds": []}'

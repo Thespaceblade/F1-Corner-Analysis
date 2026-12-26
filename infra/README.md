@@ -64,7 +64,9 @@ It stays skipped unless these exist in the GitHub repo settings (all set on 2026
 
 - the home page loads and a session request returns data from Blob storage,
 - the last race is on the site within 4 days (compared with Jolpica's calendar),
-- the ingest workflow is on, its last run passed, and it passed within the last 9 days.
+- the chatbot names the winner of the latest race and looked it up in the site's data,
+- the ingest workflow is on, its last run passed, and it passed within the last 9 days,
+- `main` has had a commit within the last 45 days.
 
 A problem opens one issue labelled `monitoring`, assigned to the repo owner, so GitHub sends an
 email. The issue closes itself when everything passes. To check right now, run the workflow by hand
@@ -72,10 +74,16 @@ from the Actions tab, or run `GITHUB_REPOSITORY=Thespaceblade/F1-Corner-Analysis
 scripts/monitoring/check_health.py --dry-run` locally.
 
 Each run wakes the app for a few minutes. Two runs a day use about 6% of the Container Apps free
-monthly grant (180,000 vCPU-seconds).
+monthly grant (180,000 vCPU-seconds). Each run also asks the chatbot one short question.
 
 GitHub turns off scheduled workflows in public repos after 60 days without repository activity,
-this one and the ingest included. It emails a warning first. Turn them back on from the Actions tab.
+this one and the ingest included. The 45 day check opens the issue about two weeks before that:
+merge any PR into `main` and the 60 days start again. If they were turned off anyway, turn them back
+on from the Actions tab. The monitor does not keep itself alive through the API, because GitHub does
+not document that this works and has taken down the best known action that did it.
+
+In January the ingest already asks for the new season. Until its schedule is published the run
+finishes with nothing to fetch.
 
 ## Recreate from scratch
 

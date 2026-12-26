@@ -1,8 +1,9 @@
 name: Monitor
 
-# Checks the live site, how fresh its race data is, and the ingest job, then
-# opens, updates or closes one issue labelled "monitoring". The checks are
-# described in scripts/monitoring/check_health.py.
+# Checks the live site, its chatbot, how fresh its race data is, the ingest job
+# and how long the repo has been idle, then opens, updates or closes one issue
+# labelled "monitoring". The checks are described in
+# scripts/monitoring/check_health.py.
 #
 # Twice a day on purpose: every run wakes the scaled-to-zero Container App for
 # a few minutes. It also runs right after each ingest and each deploy.
@@ -32,7 +33,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check site and ingest
+    name: Check site, chatbot and ingest
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
