@@ -1362,8 +1362,9 @@ export default function ChartPanel({
       {!loading && sessionData && showNoSelectionMessage && (
         <div className="flex h-64 flex-col items-center justify-center gap-2 text-center text-sm text-gray-400">
           <span>
-            Telemetry for the selected drivers is not available in the current dataset. Choose
-            another driver or regenerate data.
+            {normalizedSelectedDrivers.length === 0
+              ? 'Pick one or more drivers at the top of the page to compare their lap times.'
+              : 'The selected drivers have no lap data in this session. Try another driver.'}
           </span>
           {availableDrivers.length > 0 && (
             <span className="text-xs text-gray-500">

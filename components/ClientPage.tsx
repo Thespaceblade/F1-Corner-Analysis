@@ -18,6 +18,7 @@ import { aggregateCornerPerformance } from '../lib/cornerPerformanceAggregator'
 import { trackInfo } from '../lib/trackInfo'
 import { resolveTrackKey, type VenueByYear } from '../lib/trackVenue'
 import { filterDriversForTrack } from '../lib/trackDrivers'
+import { getClassifiedDrivers } from '../lib/sessionRanking'
 import { getAvailableCalendarYears, getCalendarForYear, type SeasonCalendar } from '../lib/calendarData'
 import { getSupportedSeasonYears } from '../lib/teamData'
 import SectionHeader from './SectionHeader'
@@ -62,6 +63,9 @@ export default function ClientPage({ trackId }: ClientPageProps){
   const [showLoadingScreen, setShowLoadingScreen] = useState<boolean>(true)
   const [pageContentVisible, setPageContentVisible] = useState<boolean>(false)
   const [selectedDrivers, setSelectedDrivers] = useState<string[]>([])
+  // 'default' is the session's top three, 'user' a saved or clicked choice, and
+  // 'cleared' an empty choice the visitor made, which stays empty.
+  const [driverSource, setDriverSource] = useState<'default' | 'user' | 'cleared'>('default')
   const [selectedSession, setSelectedSession] = useState<string>('')
   const [sessionData, setSessionData] = useState<SessionPayload | null>(null)
   const [sessionLoading, setSessionLoading] = useState<boolean>(false)
@@ -200,8 +204,12 @@ export default function ClientPage({ trackId }: ClientPageProps){
       if (typeof parsed.selectedYear === 'number') setSelectedYear(parsed.selectedYear)
       // Track comes from the route (/race/[trackId]); do not override from prefs
       if (typeof parsed.selectedSession === 'string') setSelectedSession(parsed.selectedSession)
-      if (Array.isArray(parsed.selectedDrivers)) {
-        setSelectedDrivers(parsed.selectedDrivers.filter((d): d is string => typeof d === 'string'))
+      const savedDrivers = Array.isArray(parsed.selectedDrivers)
+        ? parsed.selectedDrivers.filter((d): d is string => typeof d === 'string')
+        : []
+      if (savedDrivers.length) {
+        setSelectedDrivers(savedDrivers)
+        setDriverSource('user')
       }
       if (typeof parsed.showOutliers === 'boolean') setShowOutliers(parsed.showOutliers)
 
@@ -210,7 +218,10 @@ export default function ClientPage({ trackId }: ClientPageProps){
       if (querySession && sessionOptions.some((option) => option.value === querySession)) {
         setSelectedSession(querySession)
       }
-      if (queryDrivers?.length) setSelectedDrivers(Array.from(new Set(queryDrivers)))
+      if (queryDrivers?.length) {
+        setSelectedDrivers(Array.from(new Set(queryDrivers)))
+        setDriverSource('user')
+      }
     } catch (error) {
       console.warn('[ClientPage] Failed to restore saved preferences:', error)
     } finally {
@@ -299,14 +310,15 @@ export default function ClientPage({ trackId }: ClientPageProps){
           selectedYear,
           selectedTrack,
           selectedSession,
-          selectedDrivers,
+          // The default top three belongs to this session, so don't carry it to the next one.
+          selectedDrivers: driverSource === 'user' ? selectedDrivers : [],
           showOutliers,
         }),
       )
     } catch (error) {
       console.warn('[ClientPage] Failed to persist user preferences:', error)
     }
-  }, [preferencesHydrated, selectedYear, selectedTrack, selectedSession, selectedDrivers, showOutliers])
+  }, [preferencesHydrated, selectedYear, selectedTrack, selectedSession, selectedDrivers, driverSource, showOutliers])
 
   useEffect(() => {
     if (!selectedTrack || !selectedSession || selectedYear === 0) {
@@ -516,6 +528,26 @@ export default function ClientPage({ trackId }: ClientPageProps){
       return filtered
     })
   }, [selectedTrack, selectedYear, selectedRoundNumber, sessionData])
+
+  // Start on the session's top three, so the charts are never empty by default.
+  useEffect(() => {
+    if (!preferencesHydrated || !sessionData || driverSource === 'cleared') return
+    if (driverSource === 'user' && selectedDrivers.length > 0) return
+
+    // The previous session's data stays in state while the next one loads.
+    const { year, round, session } = sessionData.meta
+    if (year !== selectedYear || round !== selectedTrack || session !== selectedSession) return
+
+    const topThree = getClassifiedDrivers(sessionData, selectedSession).slice(0, 3)
+    if (topThree.length === 0 || topThree.join() === selectedDrivers.join()) return
+    setSelectedDrivers(topThree)
+    setDriverSource('default')
+  }, [preferencesHydrated, sessionData, driverSource, selectedDrivers, selectedYear, selectedTrack, selectedSession])
+
+  const handleDriversChange = (drivers: string[]) => {
+    setSelectedDrivers(drivers)
+    setDriverSource(drivers.length > 0 ? 'user' : 'cleared')
+  }
 
   const sessionLabel = useMemo(() => {
     const found = sessionOptions.find(option => option.value === selectedSession)
@@ -727,7 +759,7 @@ export default function ClientPage({ trackId }: ClientPageProps){
           selectedYear={selectedYear}
           onYearChangeAction={setSelectedYear}
           selectedDrivers={selectedDrivers}
-          onDriversChangeAction={setSelectedDrivers}
+          onDriversChangeAction={handleDriversChange}
           selectedSession={selectedSession}
           onSessionChangeAction={setSelectedSession}
           availableSessions={availableSessions}
