@@ -93,15 +93,20 @@ def build_event_table(store: SessionStore, years=None) -> pd.DataFrame:
     return df
 
 
-def add_features(events: pd.DataFrame, practice: pd.DataFrame | None = None) -> pd.DataFrame:
+def add_features(
+    events: pd.DataFrame, practice: pd.DataFrame | None = None, predict_order: int | None = None
+) -> pd.DataFrame:
     """Build leak-free features for every grand prix qualifying row.
 
     ``practice`` comes from ``practice.load_practice``. Without it the practice
     columns are empty and the model runs on form alone.
+
+    ``predict_order`` (year * 100 + round) keeps the rows of a qualifying that
+    has not been run yet, whose gaps are blank.
     """
     q = events[events["session"] == "Q"].copy()
-    q = q[q["gapPct"] <= MAX_GAP_PCT]
     q["order"] = q["year"] * 100 + q["roundNumber"]
+    q = q[(q["gapPct"] <= MAX_GAP_PCT) | (q["order"] == predict_order)]
     q = q.sort_values(["order", "gapPct"]).reset_index(drop=True)
 
     def lagged_ewm(s: pd.Series) -> pd.Series:
@@ -178,6 +183,13 @@ def _rank_metrics(g: pd.DataFrame, col: str) -> dict:
     }
 
 
+def add_baselines(pred: pd.DataFrame, fallback: float) -> pd.DataFrame:
+    """Baselines: last event's gap (falling back to team form), and team recent form."""
+    pred["predLastEvent"] = pred["drvPrev"].fillna(pred["teamEwm"]).fillna(fallback)
+    pred["predTeamForm"] = pred["teamEwm"].fillna(pred["drvPrev"]).fillna(fallback)
+    return pred
+
+
 def walk_forward(features: pd.DataFrame, first_test_order: int, min_train_events: int = 8) -> EvalResult:
     """Train on every event before each test event, predict it, repeat."""
     orders = sorted(features["order"].unique())
@@ -193,9 +205,7 @@ def walk_forward(features: pd.DataFrame, first_test_order: int, min_train_events
         test["predModel"] = model.predict(test[FEATURES])
         preds.append(test)
     pred = pd.concat(preds, ignore_index=True)
-    # Baselines: last event's gap (falling back to team form), and team recent form.
-    pred["predLastEvent"] = pred["drvPrev"].fillna(pred["teamEwm"]).fillna(pred["gapPct"].median())
-    pred["predTeamForm"] = pred["teamEwm"].fillna(pred["drvPrev"]).fillna(pred["gapPct"].median())
+    pred = add_baselines(pred, pred["gapPct"].median())
 
     methods = {"model": "predModel", "lastEvent": "predLastEvent", "teamForm": "predTeamForm"}
     per_event_rows = []

@@ -34,7 +34,7 @@ weekends and 181 sessions.
 | [Circuits](app/race) | Pick a race weekend and compare drivers by lap time, corner, stint, sector, tyre and consistency, on a 3D or 2D track map |
 | [Season](app/season) | Follow the championship, standings, head-to-heads and results by round and track type |
 | [Teams](app/teams) and [Drivers](app/drivers) | See how each team and driver performed at every circuit |
-| [Analysis](app/analysis) | Compare corner speed and braking, tyre wear curves, and the qualifying model's predictions |
+| [Analysis](app/analysis) | Compare corner speed and braking, tyre wear curves, and live qualifying predictions with their scores |
 
 The chatbot, found on most pages, is a Formula 1 expert with access to all of this data. Ask
 "Which car was the best this season?" or "Who was fastest through corner 8 at Monaco?". An Azure
@@ -70,6 +70,11 @@ the refreshed site caches, and merging that deploys the site.
 GitHub Actions and DuckDB do the work that a larger project might give to Airflow, Spark and
 Snowflake. The whole dataset is small enough to query on one machine, which keeps running
 costs low.
+
+The [live predictions job](.github/workflows/live-predictions.yml) runs outside that weekly
+cycle. It predicts each qualifying after final practice, stores the prediction in Blob storage
+before the session starts, and scores it afterwards. The site reads it from there, so no deploy
+is needed.
 
 ## Methods
 
@@ -111,6 +116,12 @@ The gain over the team form baseline is about 18%, most of it from practice pace
 inputs and left out, because the gain in 2025 did not carry over to 2026. The model predicts the overall order better
 than it predicts pole, where the team form baseline is slightly ahead.
 More detail: [scripts/analytics/README.md](scripts/analytics/README.md).
+
+From the 2027 season the model also runs live. A prediction is published after second practice
+and again after final practice (after sprint qualifying on sprint weekends). Files are written
+once, and only what Azure stored before qualifying started is scored. Replaying the 2026 season
+through the same code gave an average error of 0.50%, the same as the backtest for that year.
+Code: [`scripts/analytics/live_predictions.py`](scripts/analytics/live_predictions.py).
 
 ![Qualifying pace model results on the Analysis page](.github/images/pace-model.jpg)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -224,3 +224,28 @@ def test_issue_life_cycle(monkeypatch):
 
     health.update_issue(results(), "url")
     assert api.issue["state"] == "closed"
+
+
+# ---------------------------------------------------------------------------
+# Live predictions
+
+
+def predictions_result(monkeypatch, days_ago, rounds):
+    index = {
+        "schedule": [{"year": 2026, "round": "miami", "sessions": {"Q": {"start": (NOW - timedelta(days=days_ago)).isoformat()}}}],
+        "rounds": rounds,
+    }
+    monkeypatch.setattr(health, "fetch_json", lambda url, **kwargs: index)
+    return health.check_predictions("https://site", NOW).status
+
+
+def test_predictions_need_a_stored_and_scored_round(monkeypatch):
+    done = {"year": 2026, "round": "miami", "score": {"pole": "ANT"}}
+    assert predictions_result(monkeypatch, 3, [done]) == health.OK
+    assert predictions_result(monkeypatch, 3, [{**done, "score": None}]) == health.FAIL
+    assert predictions_result(monkeypatch, 3, []) == health.FAIL
+
+
+def test_predictions_only_look_at_recent_rounds(monkeypatch):
+    assert predictions_result(monkeypatch, 1, []) == health.OK
+    assert predictions_result(monkeypatch, 30, []) == health.OK

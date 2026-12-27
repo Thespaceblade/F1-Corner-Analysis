@@ -34,6 +34,7 @@ env:
     scripts/etl/session_parquet.py
     scripts/etl/bronze.py
     scripts/monitoring
+    scripts/analytics/live_predictions.py
     tests/python
     tests/dbt
 

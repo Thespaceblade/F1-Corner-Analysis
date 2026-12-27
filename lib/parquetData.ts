@@ -130,16 +130,20 @@ async function statOrNull(file: string) {
   }
 }
 
-async function downloadToCache(rel: string): Promise<string> {
+async function downloadToCache(
+  rel: string,
+  ttlMs = cacheTtlMs(),
+  blobName = (prefix: string) => (prefix ? `${prefix}/${rel}` : rel),
+): Promise<string> {
   const dest = path.join(cacheRoot(), rel)
   const etagFile = `${dest}.etag`
   const stat = await statOrNull(dest)
-  if (stat && Date.now() - stat.mtimeMs < cacheTtlMs()) {
+  if (stat && Date.now() - stat.mtimeMs < ttlMs) {
     return dest
   }
 
   const { container, prefix } = await getContainer()
-  const blob = container.getBlobClient(prefix ? `${prefix}/${rel}` : rel)
+  const blob = container.getBlobClient(blobName(prefix))
 
   if (stat) {
     // Cached but stale: a HEAD request is enough when nothing changed.
@@ -197,6 +201,27 @@ async function resolveFile(rel: string): Promise<string> {
     inflight.set(rel, pending)
   }
   return pending
+}
+
+const PREDICTIONS_INDEX = 'predictions/index.json'
+const PREDICTIONS_TTL_MS = 60_000
+
+/**
+ * The live predictions index, written by scripts/analytics/live_predictions.py.
+ * The predictions layer sits next to silver. Null when nothing is published.
+ */
+export async function readPredictionsIndex(): Promise<string | null> {
+  try {
+    const file = blobBaseUrl()
+      ? await downloadToCache(PREDICTIONS_INDEX, PREDICTIONS_TTL_MS, (prefix) =>
+          [...prefix.split('/').slice(0, -1), PREDICTIONS_INDEX].join('/'),
+        )
+      : path.join(/* turbopackIgnore: true */ localRoot(), '..', PREDICTIONS_INDEX)
+    return await fs.readFile(file, 'utf8')
+  } catch (error) {
+    if (error instanceof ParquetNotFoundError || (error as NodeJS.ErrnoException)?.code === 'ENOENT') return null
+    throw error
+  }
 }
 
 // ---------------------------------------------------------------------------

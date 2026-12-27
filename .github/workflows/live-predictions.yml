@@ -1,0 +1,99 @@
+name: Live qualifying predictions
+
+# Predicts each grand prix qualifying before it starts and scores the prediction
+# afterwards. See scripts/analytics/live_predictions.py for what is due when.
+#
+# There is about an hour and a half between the last practice data arriving and
+# qualifying, and GitHub starts scheduled runs in this repo 4 to 8 hours late. So
+# a run does not need to start in that gap: if something is due within 5 hours,
+# it waits for it. The hourly schedule only has to land one run somewhere in the
+# hours before. The prediction made after FP2 is the fallback.
+#
+# Predictions go straight to Blob storage, not through a pull request, because
+# nobody can be asked to merge one in that hour and a half.
+
+on:
+  schedule:
+    - cron: "23 * * * 0,4,5,6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC login to Azure for Blob storage
+
+concurrency:
+  group: live-predictions
+  cancel-in-progress: false
+
+env:
+  AZURE_STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+  AZURE_STORAGE_CONTAINER: f1-data
+  F1_DATA_BACKEND: parquet
+  F1_PARQUET_ROOT: data/silver
+
+jobs:
+  predict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # up to 5 hours of waiting, then the work
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            public/data
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements/requirements-pipeline.txt
+
+      - name: Install pipeline dependencies
+        run: pip install -q -r scripts/requirements/requirements-pipeline.txt
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What is due?
+        id: plan
+        run: |
+          scripts/etl/pull-predictions.sh
+          python -m scripts.analytics.live_predictions plan
+
+      - name: Wait for the data
+        if: steps.plan.outputs.wait != '0'
+        run: sleep "${{ steps.plan.outputs.wait }}"
+
+      # The first login may have expired during the wait.
+      - uses: azure/login@v2
+        if: steps.plan.outputs.wait != '0'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Only the qualifying partitions of the tables the pace model reads.
+      - name: Pull past qualifying results
+        if: steps.plan.outputs.history == 'true'
+        run: |
+          for table in laps drivers qualifying_results; do
+            scripts/etl/pull-layer.sh silver data/silver "$table/*/session=*Q/*"
+          done
+
+      - name: Predict and score
+        id: run
+        if: steps.plan.outputs.act == 'true'
+        run: python -m scripts.analytics.live_predictions run
+
+      # Runs after a failure too, so one bad round does not hold back another.
+      - name: Publish
+        if: ${{ !cancelled() && steps.plan.outputs.act == 'true' && steps.run.outcome != 'skipped' }}
+        run: |
+          scripts/etl/push-predictions.sh files
+          # Read back when Azure stored them, which decides what counts.
+          scripts/etl/pull-predictions.sh
+          python -m scripts.analytics.live_predictions index
+          scripts/etl/push-predictions.sh index
