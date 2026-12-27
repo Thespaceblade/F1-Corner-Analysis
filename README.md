@@ -120,7 +120,7 @@ More detail: [scripts/analytics/README.md](scripts/analytics/README.md).
 |---|---|
 | Data | Python, pandas, OpenF1, Jolpica, FastF1, Parquet, DuckDB, dbt |
 | Modelling | scikit-learn |
-| Web | Next.js 13, React 18, TypeScript, Tailwind CSS, Recharts, three.js |
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS, Recharts, three.js |
 | Chatbot | Azure OpenAI (gpt-4.1-mini) |
 | Hosting | Azure Container Apps, Blob Storage and Container Registry, Docker |
 | CI/CD | GitHub Actions, pytest, Ruff, ESLint |

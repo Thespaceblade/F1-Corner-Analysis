@@ -72,11 +72,11 @@ function assertPayloadMatchesRound(
 }
 
 type Params = {
-  params: {
+  params: Promise<{
     year: string
     round: string
     session: string
-  }
+  }>
 }
 
 function resolveSessionPath(year: string, round: string, session: string) {
@@ -152,7 +152,7 @@ async function readFileWithTimeout(filePath: string, timeoutMs: number = 30000):
 }
 
 export async function GET(request: Request, { params }: Params) {
-  const { year, round, session } = params
+  const { year, round, session } = await params
   const sessionPath = resolveSessionPath(year, round, session.toUpperCase())
   const isVercelRuntime = process.env.VERCEL === '1'
   const url = new URL(request.url)

@@ -16,10 +16,10 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET(
   request: Request,
-  context: { params?: { year?: string } }
+  context: { params: Promise<{ year: string }> }
 ) {
   try {
-    const year = parseInt(context.params?.year ?? '', 10)
+    const year = parseInt((await context.params).year, 10)
     
     if (isNaN(year) || year < 2024 || year > new Date().getFullYear()) {
       return NextResponse.json(

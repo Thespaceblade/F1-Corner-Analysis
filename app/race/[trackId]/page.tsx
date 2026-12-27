@@ -1,11 +1,10 @@
 import ClientPage from '../../../components/ClientPage'
 
 type RaceTrackPageProps = {
-  params: {
-    trackId: string
-  }
+  params: Promise<{ trackId: string }>
 }
 
-export default function RaceTrackPage({ params }: RaceTrackPageProps) {
-  return <ClientPage trackId={params.trackId} />
+export default async function RaceTrackPage({ params }: RaceTrackPageProps) {
+  const { trackId } = await params
+  return <ClientPage trackId={trackId} />
 }

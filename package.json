@@ -23,8 +23,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:js": "node --experimental-strip-types --no-warnings tests/sessionEventGuard.test.mjs && node --experimental-strip-types --no-warnings tests/seasonStats.test.mjs && node --experimental-strip-types --no-warnings tests/sessionRanking.test.mjs && node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/chatbot.test.mjs",
     "chat:try": "node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/scripts/try-chatbot.mjs",
     "import:sessions": "node scripts/importSessionsToSupabase.cjs",
@@ -42,26 +42,31 @@
     "@duckdb/node-api": "^2.0.1-r.1",
     "@neondatabase/serverless": "^0.10.4",
     "lucide-react": "^0.562.0",
-    "next": "13.4.10",
+    "next": "16.5.3",
     "openai": "^7.74.0",
     "pg": "^8.11.5",
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
-    "recharts": "2.6.2",
+    "recharts": "2.15.4",
     "remark-gfm": "^4.0.1",
     "three": "^0.185.1"
   },
   "devDependencies": {
     "@types/node": "20.4.2",
-    "@types/react": "18.2.15",
-    "@types/react-dom": "18.2.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@types/three": "^0.185.3",
     "autoprefixer": "10.4.14",
-    "eslint": "8.48.0",
-    "eslint-config-next": "13.4.10",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
     "postcss": "8.4.21",
     "tailwindcss": "3.3.3",
     "typescript": "5.6.2"
+  },
+  "overrides": {
+    "recharts": {
+      "react-is": "19.3.1"
+    }
   }
 }
