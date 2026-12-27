@@ -2,10 +2,11 @@
 
 Session data used to be 181 `session.json` files (2.1 GB) committed under
 `public/data/sessions` and baked into the Docker image. It now lives in Azure
-Blob storage in three layers (see the Architecture section of the main README):
+Blob storage in layers (see the Architecture section of the main README):
 
 - `bronze/`: raw OpenF1 and Jolpica responses, gzipped, append only (`bronze.py`)
 - `silver/`: the Parquet dataset below, about 76 MB, which the site queries with DuckDB (`session_parquet.py`)
+- `predictions/`: live qualifying predictions and scores as JSON, written once (`push-predictions.sh`, see `scripts/analytics/README.md`)
 - `gold/`: analysis tables built from silver by the dbt project in `transform/` (`build-gold.sh`)
 
 ```

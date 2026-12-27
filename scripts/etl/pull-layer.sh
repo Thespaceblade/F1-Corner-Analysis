@@ -10,8 +10,8 @@ set -euo pipefail
 
 ACCOUNT="${AZURE_STORAGE_ACCOUNT:?set AZURE_STORAGE_ACCOUNT to the storage account name}"
 CONTAINER="${AZURE_STORAGE_CONTAINER:-f1-data}"
-LAYER="${1:?usage: pull-layer.sh bronze|silver|gold [dest] [pattern inside the layer]}"
-case "$LAYER" in bronze|silver|gold) ;; *) echo "unknown layer $LAYER" >&2; exit 2 ;; esac
+LAYER="${1:?usage: pull-layer.sh bronze|silver|gold|predictions [dest] [pattern inside the layer]}"
+case "$LAYER" in bronze|silver|gold|predictions) ;; *) echo "unknown layer $LAYER" >&2; exit 2 ;; esac
 DEST="${2:-data/$LAYER}"
 PATTERN="${3:-*}"
 

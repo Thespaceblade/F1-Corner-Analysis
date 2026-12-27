@@ -65,6 +65,7 @@ It stays skipped unless these exist in the GitHub repo settings (all set on 2026
 - the home page loads and a session request returns data from Blob storage,
 - the last race is on the site within 4 days (compared with Jolpica's calendar),
 - the chatbot names the winner of the latest race and looked it up in the site's data,
+- the last qualifying was predicted before it started, and scored within 2 days,
 - the ingest workflow is on, its last run passed, and it passed within the last 9 days,
 - `main` has had a commit within the last 45 days.
 

@@ -92,6 +92,51 @@ export type PaceModelFile = {
   }>
 }
 
+// Shapes of predictions/index.json, written by scripts/analytics/live_predictions.py.
+
+export type LiveMethodScore = { maePct: number; spearman: number; poleHit: boolean; top10: number }
+export type LiveMethodSummary = { maePct: number; spearman: number; poleHits: number; top10: number }
+export type LiveMethod = 'model' | 'teamForm' | 'lastEvent'
+
+export type LiveWeekend = {
+  year: number
+  roundNumber: number
+  round: string
+  event: string
+  sessions: Record<string, { key: number; start: string; end: string }>
+}
+
+export type LiveRound = {
+  year: number
+  round: string
+  roundNumber: number
+  event: string
+  stage: 'early' | 'final'
+  inputs: string[]
+  storedAt: string
+  qualifyingStart: string
+  runUrl: string | null
+  trainedOn: { events: number; rows: number; lastEvent: string }
+  predictions: Array<{ position: number; driver: string; team: string; gapPct: number; teamForm: number; lastEvent: number }>
+  score:
+    | ({ scoredAt: string; pole: string; driversScored: number; actual: Array<{ driver: string; position: number | null; gapPct: number }> } &
+        Record<LiveMethod, LiveMethodScore>)
+    | null
+}
+
+export type LivePredictions = {
+  updatedAt: string | null
+  schedule: LiveWeekend[]
+  seasons: Record<string, { events: number } & Record<LiveMethod, LiveMethodSummary>>
+  rounds: LiveRound[]
+}
+
+export async function fetchLivePredictions(): Promise<LivePredictions> {
+  const res = await fetch('/api/predictions')
+  if (!res.ok) throw new Error(`Could not load the predictions (${res.status})`)
+  return (await res.json()) as LivePredictions
+}
+
 export async function fetchAnalytics<T>(file: string): Promise<T> {
   const res = await fetch(`/data/analytics/${file}`)
   if (!res.ok) throw new Error(`Could not load ${file} (${res.status})`)

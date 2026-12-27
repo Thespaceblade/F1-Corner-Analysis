@@ -5,6 +5,7 @@ import AppShell from './AppShell'
 import CornerComparison from './analytics/CornerComparison'
 import TyreWear from './analytics/TyreWear'
 import PaceModel from './analytics/PaceModel'
+import LivePredictions from './analytics/LivePredictions'
 
 const YEARS = [2024, 2025, 2026]
 
@@ -13,10 +14,11 @@ export default function AnalyticsPage() {
     <AppShell
       kicker="Data science"
       title="Analysis"
-      description="How drivers differ through the corners, how fast each compound wears, and a model that predicts qualifying pace, with its accuracy measured on weekends it never saw."
+      description="How drivers differ through the corners, how fast each compound wears, and a model that predicts qualifying pace, scored against every result."
     >
       <nav className="mb-6 flex flex-wrap gap-2 text-xs">
         {[
+          ['#live', 'Live qualifying predictions'],
           ['#corners', 'Corner speed and braking'],
           ['#tyres', 'Tyre wear curves'],
           ['#pace', 'Qualifying pace model'],
@@ -27,6 +29,7 @@ export default function AnalyticsPage() {
         ))}
       </nav>
       <div className="flex flex-col gap-14">
+        <LivePredictions />
         <CornerComparison years={YEARS} />
         <TyreWear years={YEARS} />
         <PaceModel />

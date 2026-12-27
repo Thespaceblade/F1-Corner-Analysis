@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Health checks for the live site and the weekly ingest job.
 
-Run by .github/workflows/monitor.yml. Five checks:
+Run by .github/workflows/monitor.yml. Six checks:
 
   site    The home page loads, and a session request gets real rows back, which
           exercises the whole path (Container App, DuckDB, Blob storage).
@@ -12,6 +12,8 @@ Run by .github/workflows/monitor.yml. Five checks:
   chatbot The assistant answers who won the latest race on the site, names the
           right driver, and looked the answer up. That covers the model, its
           Azure login and the data tools. Costs one short model answer per run.
+  predictions  The last qualifying had a prediction in place before it started,
+          and that prediction has been scored.
   ingest  The ingest workflow is enabled, its last finished run passed, and it
           has passed within INGEST_MAX_AGE_DAYS.
   idle    main has had a commit within IDLE_WARN_DAYS. GitHub turns off cron
@@ -51,6 +53,10 @@ HOME_TEXT = "F1 Corner Analysis"
 # Races end Sunday and the ingest runs Monday and Tuesday, then someone merges
 # the data PR. Four days after the start is Thursday.
 GRACE_DAYS = 4
+# Scores land within a day or so of qualifying. After two weeks a missed round is
+# old news and nothing can be done about it, so the alert stops.
+PREDICTION_GRACE_DAYS = 2
+PREDICTION_LOOKBACK_DAYS = 14
 # The longest normal gap between ingest runs is Tuesday to Monday. The rest is
 # slack, because GitHub can start scheduled runs many hours late.
 INGEST_MAX_AGE_DAYS = 9
@@ -259,6 +265,30 @@ def check_chatbot(site: str, index: dict | None) -> Result:
     return Result("chatbot", FAIL, problem)
 
 
+def check_predictions(site: str, now: datetime) -> Result:
+    try:
+        index = fetch_json(f"{site}/api/predictions")
+        started = {(w["year"], w["round"]): datetime.fromisoformat(w["sessions"]["Q"]["start"]) for w in index["schedule"]}
+        scored = {(r["year"], r["round"]): bool(r["score"]) for r in index["rounds"]}
+    except FetchError as exc:
+        return Result("predictions", UNKNOWN, f"Could not read the live predictions: {exc}.")
+    except (KeyError, TypeError, ValueError) as exc:
+        return Result("predictions", UNKNOWN, f"The live predictions had an unexpected shape: {exc!r}.")
+    if not started:
+        return Result("predictions", UNKNOWN, "The predictions job has not published a schedule yet.")
+    window = (now - timedelta(days=PREDICTION_LOOKBACK_DAYS), now - timedelta(days=PREDICTION_GRACE_DAYS))
+    due = [(start, key) for key, start in started.items() if window[0] < start < window[1]]
+    if not due:
+        return Result("predictions", OK, "No recent qualifying to check.")
+    key = max(due)[1]
+    label = f"{key[0]} {key[1]} qualifying"
+    if key not in scored:
+        return Result("predictions", FAIL, f"No prediction was stored before {label}. Check the runs of live-predictions.yml.")
+    if not scored[key]:
+        return Result("predictions", FAIL, f"The prediction for {label} has not been scored. Run live-predictions.yml from the Actions tab.")
+    return Result("predictions", OK, f"{label} was predicted and scored.")
+
+
 def check_ingest(now: datetime) -> Result:
     try:
         workflow = github("GET", f"actions/workflows/{INGEST_WORKFLOW}")
@@ -356,7 +386,8 @@ def main(argv: list[str] | None = None) -> int:
     site = (os.environ.get("SITE_URL") or DEFAULT_SITE_URL).rstrip("/")
     now = datetime.now(timezone.utc)
     site_result, index = check_site(site)
-    results = [site_result, check_data(site, index, now), check_chatbot(site, index), check_ingest(now), check_idle(now)]
+    results = [site_result, check_data(site, index, now), check_chatbot(site, index), check_predictions(site, now),
+               check_ingest(now), check_idle(now)]
 
     table = results_table(results)
     print(table)

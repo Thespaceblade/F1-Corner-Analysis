@@ -42,6 +42,37 @@ Both return the same DataFrames (session.json field names plus `year`, `round`,
   each weekend from 2025 on is predicted by a model trained only on earlier
   weekends, and compared with two baselines (team recent form, last event gap).
 
+## Live predictions
+
+`live_predictions.py` predicts each qualifying before it starts and scores it afterwards. The
+workflow `live-predictions.yml` runs it, and the site shows the result at the top of `/analysis`.
+
+| When | What happens |
+|---|---|
+| 33 minutes after FP2 ends | `early.json`, trained on past weekends without their FP3 |
+| 33 minutes after FP3 (sprint weekends: sprint qualifying) ends | `final.json` |
+| 30 minutes before qualifying | Last moment to publish |
+| 33 minutes after qualifying ends | `score.json`, from the official classification on OpenF1 |
+
+The 30 minutes come from OpenF1, whose free tier closes from half an hour before a session to
+half an hour after it. The schedule also comes from OpenF1, so a new season needs no calendar file.
+
+- Predictions are written once. Azure refuses a second upload of the same name.
+- The latest one that Azure stored before qualifying started counts. A late file is ignored.
+- GitHub starts this repo's scheduled runs 4 to 8 hours late (seen in December 2026), so a run
+  waits for anything due in the next 5 hours. If no run gets in after FP3, the early one counts.
+- Rounds the weekly ingest has not delivered yet are read from OpenF1.
+
+Replay past weekends through the same steps. This needs the session data and writes only to
+`data/predictions-replay`:
+
+```bash
+python -m scripts.analytics.live_predictions replay --year 2026 --rounds japan china
+```
+
+All 23 rounds of 2026, replayed: average error 0.50% (team form 0.63%), 7 poles, 8.8 of the top
+10. On the 17 normal weekends the early prediction was off by 0.56% and the final one by 0.50%.
+
 ## Results (Dec 2026 data, 47 test weekends)
 
 | Method | Mean abs. error | Rank corr. | Top 10 overlap |
