@@ -48,7 +48,7 @@ const links: Array<{
     match: (path) => path === '/analysis' || path.startsWith('/analysis/'),
   },
   {
-    href: 'https://github.com/Thespaceblade/F1-Corner-Analysis',
+    href: 'https://github.com/Thespaceblade/Telapex',
     label: 'Source',
     match: () => false,
     external: true,
@@ -90,16 +90,16 @@ export default function AppNav({ contextLabel, variant = 'page' }: AppNavProps) 
   const inner = (
     <div className="app-topbar-inner">
       <div className="app-topbar-left">
-        <Link href="/" className="app-topbar-brand" aria-label="F1 Corner Analysis home">
+        <Link href="/" className="app-topbar-brand" aria-label="Telapex home">
           <Image
-            src="/logos/f1-corner-analysis.png"
+            src="/logos/telapex.png"
             alt=""
             width={28}
             height={28}
             className="object-contain"
             priority={isOverlay}
           />
-          <span className={onHome ? 'is-home' : undefined}>F1 Corner Analysis</span>
+          <span className={onHome ? 'is-home' : undefined}>Telapex</span>
         </Link>
 
         {contextLabel && !isOverlay && (

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Comprehensive test suite for F1 Corner Analysis application.
+Comprehensive test suite for Telapex application.
 Tests corner data, event markers, coordinates, and data quality.
 """
 
@@ -404,7 +404,7 @@ def test_data_consistency():
 def main():
     """Run comprehensive test suite."""
     print("=" * 80)
-    print("F1 Corner Analysis - Comprehensive Test Suite")
+    print("Telapex - Comprehensive Test Suite")
     print("=" * 80)
     
     results = {

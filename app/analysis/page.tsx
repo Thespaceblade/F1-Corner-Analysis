@@ -1,7 +1,7 @@
 import AnalyticsPage from '../../components/AnalyticsPage'
 
 export const metadata = {
-  title: 'Analysis | F1 Corner Analysis',
+  title: 'Analysis | Telapex',
   description: 'Driver corner comparisons, tyre wear curves and a qualifying pace prediction model.',
 }
 

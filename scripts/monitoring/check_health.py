@@ -48,7 +48,7 @@ from datetime import datetime, timedelta, timezone
 DEFAULT_SITE_URL = "https://f1.jasonindata.com"
 JOLPICA = "https://api.jolpi.ca/ergast/f1"
 INGEST_WORKFLOW = "ingest-race-weekend.yml"
-HOME_TEXT = "F1 Corner Analysis"
+HOME_TEXT = "Telapex"
 
 # Races end Sunday and the ingest runs Monday and Tuesday, then someone merges
 # the data PR. Four days after the start is Thursday.

@@ -4,6 +4,9 @@ The site runs on **Azure Container Apps** (Azure for Students subscription, Nort
 Session data is a Parquet dataset in Azure Blob storage (see `scripts/etl/README.md`). The app
 reads it with DuckDB through its managed identity and caches the files it uses on local disk.
 
+The site was called F1 Corner Analysis until December 2026. Azure resources cannot be renamed, so they
+keep the old name.
+
 | Resource | Name |
 |---|---|
 | Resource group | `rg-f1-corner-analysis` |
@@ -54,7 +57,8 @@ az containerapp update -g rg-f1-corner-analysis -n f1-corner-analysis --image f1
 It stays skipped unless these exist in the GitHub repo settings (all set on 2026-12-14, using `id-github-deploy`):
 
 - Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` for an identity with a
-  federated credential for `repo:Thespaceblade/F1-Corner-Analysis:ref:refs/heads/main`, holding
+  federated credential for `repo:Thespaceblade@63805624/Telapex@1080582720:ref:refs/heads/main`
+  (GitHub added the owner and repo ids to this subject when the repo was renamed), holding
   `Contributor` on the resource group and `AcrPush` on the registry.
 - Variable `AZURE_DEPLOY_ENABLED` = `true`.
 
@@ -71,7 +75,7 @@ It stays skipped unless these exist in the GitHub repo settings (all set on 2026
 
 A problem opens one issue labelled `monitoring`, assigned to the repo owner, so GitHub sends an
 email. The issue closes itself when everything passes. To check right now, run the workflow by hand
-from the Actions tab, or run `GITHUB_REPOSITORY=Thespaceblade/F1-Corner-Analysis python
+from the Actions tab, or run `GITHUB_REPOSITORY=Thespaceblade/Telapex python
 scripts/monitoring/check_health.py --dry-run` locally.
 
 Each run wakes the app for a few minutes. Two runs a day use about 6% of the Container Apps free

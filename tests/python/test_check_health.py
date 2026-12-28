@@ -48,7 +48,7 @@ def pages(monkeypatch):
         return value
 
     monkeypatch.setattr(health, "fetch_json", fake)
-    monkeypatch.setattr(health, "fetch", lambda url, **kwargs: "<h1>F1 Corner Analysis</h1>")
+    monkeypatch.setattr(health, "fetch", lambda url, **kwargs: "<h1>Telapex</h1>")
     return table
 
 

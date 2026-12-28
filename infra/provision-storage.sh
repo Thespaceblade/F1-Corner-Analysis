@@ -20,7 +20,7 @@ APP="${APP:-f1-corner-analysis}"
 STORAGE="${STORAGE:-f1cornerdata17975}"
 CONTAINER="${CONTAINER:-f1-data}"
 DEPLOY_IDENTITY="${DEPLOY_IDENTITY:-id-github-deploy}"
-REPO="${REPO:-Thespaceblade/F1-Corner-Analysis}"
+REPO="${REPO:-Thespaceblade/Telapex}"
 
 az() { command az "$@" --subscription "$SUBSCRIPTION"; }
 

@@ -29,7 +29,7 @@ const description =
 
 export const metadata = {
   metadataBase: new URL('https://f1.jasonindata.com'),
-  title: 'F1 Corner Analysis · JasonInData',
+  title: 'Telapex · JasonInData',
   description,
   // Icons and share card in the shared JasonInData tile style.
   icons: {
@@ -41,21 +41,21 @@ export const metadata = {
     apple: '/icons/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'F1 Corner Analysis',
+    title: 'Telapex',
     description,
     url: 'https://f1.jasonindata.com',
     siteName: 'JasonInData',
     images: [{ url: '/og.png', width: 1200, height: 630 }],
     type: 'website',
   },
-  twitter: { card: 'summary_large_image', title: 'F1 Corner Analysis', description, images: ['/og.png'] },
+  twitter: { card: 'summary_large_image', title: 'Telapex', description, images: ['/og.png'] },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body>
-        <JidBar project="f1-corner-analysis" name="F1 Corner Analysis" theme="dark" />
+        <JidBar project="f1-corner-analysis" name="Telapex" theme="dark" />
         <div className="min-h-screen">{children}</div>
       </body>
     </html>
