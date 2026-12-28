@@ -57,7 +57,8 @@ az containerapp update -g rg-f1-corner-analysis -n f1-corner-analysis --image f1
 It stays skipped unless these exist in the GitHub repo settings (all set on 2026-12-14, using `id-github-deploy`):
 
 - Secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` for an identity with a
-  federated credential for `repo:Thespaceblade/Telapex:ref:refs/heads/main`, holding
+  federated credential for `repo:Thespaceblade@63805624/Telapex@1080582720:ref:refs/heads/main`
+  (GitHub added the owner and repo ids to this subject when the repo was renamed), holding
   `Contributor` on the resource group and `AcrPush` on the registry.
 - Variable `AZURE_DEPLOY_ENABLED` = `true`.
 
