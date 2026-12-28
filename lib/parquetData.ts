@@ -291,7 +291,7 @@ function pick<T extends Record<string, unknown>>(obj: T, keys: unknown): Record<
 
 /**
  * Rebuild the session.json payload for one session, the same shape the file
- * and database sources return. A driver filter is pushed down into the query.
+ * source returns. A driver filter is pushed down into the query.
  */
 export async function loadSessionPayloadFromParquet(
   options: ParquetSessionOptions,

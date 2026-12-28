@@ -25,7 +25,7 @@ const mono = IBM_Plex_Mono({
 })
 
 const description =
-  'Corner-level Formula 1 telemetry and season standings from FastF1: entry, apex, exit, and championship review.'
+  'Corner-by-corner Formula 1 telemetry, season standings and qualifying predictions, built on data from OpenF1, Jolpica and FastF1.'
 
 export const metadata = {
   metadataBase: new URL('https://f1.jasonindata.com'),

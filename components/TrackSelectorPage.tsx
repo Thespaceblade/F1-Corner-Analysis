@@ -555,8 +555,8 @@ export default function TrackSelectorPage() {
 
     const load = async () => {
       try {
-        // Prefer the deployable season cache (~100KB) over multi-MB session.json
-        // files that are excluded from Vercel and often missing locally via CDN.
+        // Prefer the deployable season cache (~100KB) over loading
+        // whole sessions, which are often missing in local development.
         const cacheRes = await fetch(`/data/season-cache/${selectedYear}.json`)
         if (cacheRes.ok) {
           const season = await cacheRes.json()

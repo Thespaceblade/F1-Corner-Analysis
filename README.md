@@ -219,7 +219,8 @@ reports/             Latest data verification report
 
 - Car telemetry is sampled only a few times a second, so gaps under about 2 km/h at a single
   corner are within noise. Season averages are steadier.
-- Practice sessions are not included.
+- Practice sessions can't be viewed on the site. Each driver's best practice lap on each tyre
+  is stored, only as an input to the qualifying pace model.
 - OpenF1 no longer returns laps for 2025 Baku qualifying, so that session still uses an older
   version of the corner detection.
 
