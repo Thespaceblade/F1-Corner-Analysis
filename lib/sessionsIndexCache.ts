@@ -2,12 +2,20 @@
  * Deployable session availability index.
  *
  * Avoids parsing ~1GB of session.json on every /api/sessions/index request,
- * and keeps the Toolbar free of phantom S/SQ files when remote/DB is stale.
+ * and keeps the Toolbar free of phantom S/SQ files.
  */
 
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { SessionIndex } from './databaseData'
+
+export type SessionIndex = {
+  years: Record<
+    string,
+    {
+      rounds: Array<{ id: string; sessions: string[] }>
+    }
+  >
+}
 
 export function sessionsIndexCachePath(): string {
   return path.join(process.cwd(), 'public', 'data', 'sessions-index.json')

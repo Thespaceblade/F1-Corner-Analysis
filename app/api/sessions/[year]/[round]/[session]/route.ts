@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server'
 import { promises as fs } from 'fs'
 import path from 'path'
-import { isDatabaseEnabled } from '../../../../../../lib/db'
-import { loadSessionPayloadFromDatabase } from '../../../../../../lib/databaseData'
-import { isRemoteDataEnabled, fetchFromRemote } from '../../../../../../lib/remoteData'
 import {
   isParquetEnabled,
   loadSessionPayloadFromParquet,
@@ -58,10 +55,9 @@ function assertPayloadMatchesRound(
       {
         error: 'Session event mismatch',
         details:
-          `Remote/file payload for ${year}/${round} is "${describeSessionEvent(session)}" ` +
+          `Session data for ${year}/${round} is "${describeSessionEvent(session)}" ` +
           `but the calendar expects "${calendarRound.name}". ` +
-          `This is usually a stale jason-server / DB copy (FastF1 slug mismatch). ` +
-          `Copy the fixed session JSON from this repo onto the data host and re-import.`,
+          `The session was probably fetched for the wrong event. Re-fetch it.`,
         params: { year, round, expected: calendarRound.name, actual: describeSessionEvent(session) },
       },
       { status: 409 }
@@ -154,7 +150,6 @@ async function readFileWithTimeout(filePath: string, timeoutMs: number = 30000):
 export async function GET(request: Request, { params }: Params) {
   const { year, round, session } = await params
   const sessionPath = resolveSessionPath(year, round, session.toUpperCase())
-  const isVercelRuntime = process.env.VERCEL === '1'
   const url = new URL(request.url)
   const driversFilter = normalizeDriverCodes(url.searchParams.get('drivers'))
   const summaryOnly = url.searchParams.get('summary') === '1'
@@ -162,43 +157,6 @@ export async function GET(request: Request, { params }: Params) {
   const startTime = Date.now()
 
   try {
-    // Remote data server (e.g. jason-server via Tailscale Funnel): Vercel proxies to your server
-    if (isRemoteDataEnabled()) {
-      const remotePath = `/api/sessions/${year}/${round}/${session.toUpperCase()}${driversFilter.length ? `?drivers=${driversFilter.join(',')}` : ''}`
-      const payload = await fetchFromRemote<unknown>(remotePath)
-      const mismatch = assertPayloadMatchesRound(year, round, payload)
-      if (mismatch) {
-        console.error(`[API] Rejected mismatched remote session ${year}/${round}/${session}`)
-        return mismatch
-      }
-      const elapsed = Date.now() - startTime
-      const driverCount = typeof payload === 'object' && payload !== null && 'drivers' in payload
-        ? Object.keys((payload as { drivers?: Record<string, unknown> }).drivers ?? {}).length
-        : 0
-      console.log(`[API] Proxied session ${year}/${round}/${session} from remote in ${elapsed}ms (${driverCount} drivers)`)
-      return NextResponse.json(summaryOnly ? toSummary(payload) : payload)
-    }
-
-    // Database (Neon, Supabase, etc.)
-    if (isDatabaseEnabled()) {
-      const payload = await loadSessionPayloadFromDatabase({
-        year: Number(year),
-        round,
-        session: session.toUpperCase(),
-        driversFilter,
-      })
-      const mismatch = assertPayloadMatchesRound(year, round, payload)
-      if (mismatch) {
-        console.error(`[API] Rejected mismatched database session ${year}/${round}/${session}`)
-        return mismatch
-      }
-      const elapsed = Date.now() - startTime
-      const driverCount = Object.keys(payload.drivers ?? {}).length
-      const lapCount = payload.laps?.length ?? 0
-      console.log(`[API] Loaded session ${year}/${round}/${session} from database in ${elapsed}ms (${driverCount} drivers, ${lapCount} laps)`)
-      return NextResponse.json(summaryOnly ? toSummary(payload) : payload)
-    }
-
     // Parquet dataset (Azure Blob or a local folder), queried with DuckDB
     if (isParquetEnabled()) {
       let payload
@@ -233,17 +191,6 @@ export async function GET(request: Request, { params }: Params) {
     }
 
     // File-based loading (fallback for local development)
-    if (isVercelRuntime) {
-      return NextResponse.json(
-        {
-          error: 'File data source disabled on Vercel',
-          details: 'Configure DATA_SOURCE=database with DATABASE_URL (or SUPABASE_DB_URL), or set REMOTE_DATA_URL.',
-          params: { year, round, session },
-        },
-        { status: 503 }
-      )
-    }
-
     try {
       const raw = await readFileWithTimeout(sessionPath, 30000)
       const payload = JSON.parse(raw)
@@ -261,12 +208,12 @@ export async function GET(request: Request, { params }: Params) {
       
       return NextResponse.json(summaryOnly ? toSummary(filtered) : filtered)
     } catch (fileError) {
-      // File not found - suggest using database
+      // File not found: say how to get the data
       if (fileError instanceof Error && (fileError.message.includes('ENOENT') || fileError.message.includes('not found'))) {
         return NextResponse.json(
           {
             error: 'Session data not found',
-            details: 'Session data not available. Set REMOTE_DATA_URL (your jason-server URL), or DATA_SOURCE=database and DATABASE_URL.',
+            details: 'No local session file. Fetch the session, or set DATA_SOURCE=parquet. See "Run it locally" in README.md.',
             params: { year, round, session },
           },
           { status: 404 },

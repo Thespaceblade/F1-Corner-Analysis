@@ -320,7 +320,7 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
           <header className="home-section-header">
             <h2 className="home-section-title">What you can do here</h2>
             <p className="home-section-lede">
-              FastF1-backed session data, framed on real circuit geometry so you can read a lap the way an engineer talks about it.
+              Session data from OpenF1, Jolpica and FastF1, framed on real circuit geometry so you can read a lap the way an engineer talks about it.
             </p>
           </header>
 

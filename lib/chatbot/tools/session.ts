@@ -6,10 +6,7 @@
 import { promises as fs } from 'fs'
 import path from 'path'
 import type { CalendarRound } from '../../calendarData'
-import { loadSessionPayloadFromDatabase } from '../../databaseData'
-import { isDatabaseEnabled } from '../../db'
 import { isParquetEnabled, loadSessionPayloadFromParquet, ParquetNotFoundError } from '../../parquetData'
-import { fetchFromRemote, isRemoteDataEnabled } from '../../remoteData'
 import type { CornerMetrics, SessionLap, SessionPayload } from '../../sessionDataClient'
 import { loadSessionsIndexFromCache } from '../../sessionsIndexCache'
 import {
@@ -44,13 +41,6 @@ type LoadOptions = { corners: boolean; drivers?: string[] }
 
 async function loadPayload(year: number, roundId: string, session: string, options: LoadOptions): Promise<SessionPayload | null> {
   const drivers = options.drivers ?? []
-  if (isRemoteDataEnabled()) {
-    const query = drivers.length ? `?drivers=${drivers.join(',')}` : ''
-    return fetchFromRemote<SessionPayload>(`/api/sessions/${year}/${roundId}/${session}${query}`)
-  }
-  if (isDatabaseEnabled()) {
-    return loadSessionPayloadFromDatabase({ year, round: roundId, session, driversFilter: drivers })
-  }
   if (isParquetEnabled()) {
     try {
       return await loadSessionPayloadFromParquet({ year, round: roundId, session, driversFilter: drivers, includeCorners: options.corners })

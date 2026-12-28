@@ -1,9 +1,8 @@
 /**
  * Deployable precomputed season summaries.
  *
- * Full session JSON under public/data/sessions/ is excluded from Vercel
- * (.vercelignore) and often stale on REMOTE_DATA_URL hosts. These caches are
- * small (~100–200KB), committed with the repo, and keep standings correct + fast.
+ * Adding up a season from session data is slow. These caches are small
+ * (~100–200KB), committed with the repo, and ship in the app image.
  */
 
 import { promises as fs } from 'fs'

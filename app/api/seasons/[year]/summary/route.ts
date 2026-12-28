@@ -10,9 +10,8 @@ export const dynamic = 'force-dynamic'
  * Returns aggregated season data including driver standings, team standings,
  * and championship progression for the specified year.
  *
- * Prefers public/data/season-cache/{year}.json (deployable, ~100KB) so Vercel
- * does not depend on a stale REMOTE_DATA_URL / DB import, and does not parse
- * hundreds of MB of corner telemetry just to sum points.
+ * Prefers public/data/season-cache/{year}.json (~100KB, ships with the
+ * app) so a request does not load every session of the year just to sum points.
  */
 export async function GET(
   request: Request,
