@@ -117,7 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     
     # Print header
     print(f"\n{'='*70}", file=sys.stderr, flush=True)
-    print(f"  F1 Corner Analysis - Populate All Tracks", file=sys.stderr, flush=True)
+    print(f"  Telapex - Populate All Tracks", file=sys.stderr, flush=True)
     print(f"  Year: {args.year} | Sessions: {', '.join(args.sessions)}", file=sys.stderr, flush=True)
     if args.tracks:
         print(f"  Tracks: {', '.join(args.tracks)}", file=sys.stderr, flush=True)

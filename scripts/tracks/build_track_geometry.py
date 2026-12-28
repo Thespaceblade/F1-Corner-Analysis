@@ -48,7 +48,7 @@ def get_json(url: str, params: dict | None = None) -> object:
         url += "?" + urllib.parse.urlencode(params, safe="<>=")
     for attempt in range(6):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "f1-corner-analysis"})
+            req = urllib.request.Request(url, headers={"User-Agent": "telapex"})
             with urllib.request.urlopen(req, timeout=120) as resp:
                 return json.loads(resp.read())
         except urllib.error.HTTPError as exc:

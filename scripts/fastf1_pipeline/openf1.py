@@ -64,7 +64,7 @@ def _get_json(base: str, path: str, params: dict | None, cache_dir: Path, min_ga
             time.sleep(wait)
         _last_call[base] = time.time()
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "f1-corner-analysis"})
+            req = urllib.request.Request(url, headers={"User-Agent": "telapex"})
             with urllib.request.urlopen(req, timeout=120) as resp:
                 data = json.loads(resp.read())
             cache_file.parent.mkdir(parents=True, exist_ok=True)

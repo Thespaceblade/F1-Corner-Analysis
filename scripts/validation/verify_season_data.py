@@ -63,7 +63,7 @@ def _get(url: str, fresh: bool) -> dict:
         return json.loads(key.read_text())
     for attempt in range(6):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "f1-corner-analysis-verifier"})
+            req = urllib.request.Request(url, headers={"User-Agent": "telapex-verifier"})
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read())
             key.write_text(json.dumps(data))

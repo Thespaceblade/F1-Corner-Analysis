@@ -212,7 +212,7 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
           <div className="home-brand home-enter" style={{ animationDelay: '0.06s' }}>
             <span className="home-brand-mark" aria-hidden="true">
               <Image
-                src="/logos/f1-corner-analysis.png"
+                src="/logos/telapex.png"
                 alt=""
                 width={72}
                 height={72}
@@ -221,8 +221,8 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
               />
             </span>
             <h1 className="home-brand-name">
-              <span className="home-brand-accent">F1 Corner</span>
-              <span className="home-brand-rest"> Analysis</span>
+              <span className="home-brand-rest">Tel</span>
+              <span className="home-brand-accent">apex</span>
             </h1>
           </div>
 
@@ -540,14 +540,14 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
         <div className="home-footer-inner">
           <div className="home-footer-brand">
             <Image
-              src="/logos/f1-corner-analysis.png"
+              src="/logos/telapex.png"
               alt=""
               width={36}
               height={36}
               className="object-contain"
             />
             <div>
-              <div className="font-display text-lg font-semibold tracking-tight">F1 Corner Analysis</div>
+              <div className="font-display text-lg font-semibold tracking-tight">Telapex</div>
               <p className="home-footer-disclaimer">
                 Unofficial fan project · not affiliated with Formula 1
               </p>
@@ -560,7 +560,7 @@ export default function HomePage({ latestRace }: { latestRace: LatestRace }) {
             </a>
             {' · '}
             <a
-              href="https://github.com/Thespaceblade/F1-Corner-Analysis"
+              href="https://github.com/Thespaceblade/Telapex"
               target="_blank"
               rel="noopener noreferrer"
             >

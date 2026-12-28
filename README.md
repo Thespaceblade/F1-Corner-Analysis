@@ -2,12 +2,12 @@
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset=".github/images/cover.jpg">
     <source type="image/avif" srcset=".github/images/cover.avif">
-    <img src=".github/images/cover.webp" width="100%" alt="F1 Corner Analysis: every lap, taken apart one corner at a time">
+    <img src=".github/images/cover.webp" width="100%" alt="Telapex: every lap, taken apart one corner at a time">
   </picture>
 </a>
 
-[![CI](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/ci.yml)
-[![Deploy](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/deploy-azure.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/F1-Corner-Analysis/actions/workflows/deploy-azure.yml)
+[![CI](https://github.com/Thespaceblade/Telapex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/Telapex/actions/workflows/ci.yml)
+[![Deploy](https://github.com/Thespaceblade/Telapex/actions/workflows/deploy-azure.yml/badge.svg?branch=main)](https://github.com/Thespaceblade/Telapex/actions/workflows/deploy-azure.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Corner-by-corner analysis of Formula 1 telemetry, from raw API responses to a live
@@ -144,8 +144,8 @@ repo or in GitHub.
 You need Node.js 22 and Python 3.12, the versions CI uses.
 
 ```bash
-git clone https://github.com/Thespaceblade/F1-Corner-Analysis.git
-cd F1-Corner-Analysis
+git clone https://github.com/Thespaceblade/Telapex.git
+cd Telapex
 npm install
 npm run dev
 ```

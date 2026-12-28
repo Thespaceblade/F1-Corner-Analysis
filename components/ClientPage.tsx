@@ -693,8 +693,8 @@ export default function ClientPage({ trackId }: ClientPageProps){
                 {/* Logo container */}
                 <div className="relative flex h-24 w-24 md:h-32 md:w-32 items-center justify-center rounded-full border border-accent/30 bg-transparent z-10 loading-logo">
                   <Image
-                    src="/logos/f1-corner-analysis.png"
-                    alt="F1 Corner Analysis logo"
+                    src="/logos/telapex.png"
+                    alt="Telapex logo"
                     width={128}
                     height={128}
                     className="object-contain p-3 animate-logo-enter"
