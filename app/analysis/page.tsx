@@ -1,9 +1,7 @@
 import AnalyticsPage from '../../components/AnalyticsPage'
+import { pageMetadata, sectionPages } from '../../lib/sitePages'
 
-export const metadata = {
-  title: 'Analysis | Telapex',
-  description: 'Driver corner comparisons, tyre wear curves and a qualifying pace prediction model.',
-}
+export const metadata = pageMetadata(sectionPages.analysis)
 
 export default function AnalysisRoutePage() {
   return <AnalyticsPage />
