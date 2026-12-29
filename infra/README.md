@@ -18,7 +18,11 @@ keep the old name.
 | Azure OpenAI (chatbot) | `aoai-f1-corner-analysis` |
 | GitHub deploy identity (federated, `main` only; Contributor on the RG, AcrPush) | `id-github-deploy` |
 
-URL: https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io
+Public address: https://telapex.jasonindata.com. The earlier address, https://f1.jasonindata.com, still works.
+Each is a custom domain on the Container App with a free Azure managed certificate; DNS is at Namecheap
+(a CNAME to the Azure URL below and an `asuid.` TXT record).
+
+Azure URL: https://f1-corner-analysis.proudmoss-478c2e70.northcentralus.azurecontainerapps.io
 
 The app scales to zero when idle, so the first request after a quiet period is a cold start.
 

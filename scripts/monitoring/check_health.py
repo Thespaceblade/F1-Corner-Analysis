@@ -45,7 +45,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-DEFAULT_SITE_URL = "https://f1.jasonindata.com"
+DEFAULT_SITE_URL = "https://telapex.jasonindata.com"
 JOLPICA = "https://api.jolpi.ca/ergast/f1"
 INGEST_WORKFLOW = "ingest-race-weekend.yml"
 HOME_TEXT = "Telapex"

@@ -28,7 +28,9 @@ const description =
   'Corner-by-corner Formula 1 telemetry, season standings and qualifying predictions, built on data from OpenF1, Jolpica and FastF1.'
 
 export const metadata = {
-  metadataBase: new URL('https://f1.jasonindata.com'),
+  metadataBase: new URL('https://telapex.jasonindata.com'),
+  // The site also answers at f1.jasonindata.com, so tell search engines which address is the main one.
+  alternates: { canonical: './' },
   title: 'Telapex · JasonInData',
   description,
   // Icons and share card in the shared JasonInData tile style.
@@ -43,7 +45,7 @@ export const metadata = {
   openGraph: {
     title: 'Telapex',
     description,
-    url: 'https://f1.jasonindata.com',
+    url: 'https://telapex.jasonindata.com',
     siteName: 'JasonInData',
     images: [{ url: '/og.png', width: 1200, height: 630 }],
     type: 'website',
