@@ -25,7 +25,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:js": "node --experimental-strip-types --no-warnings tests/sessionEventGuard.test.mjs && node --experimental-strip-types --no-warnings tests/seasonStats.test.mjs && node --experimental-strip-types --no-warnings tests/sessionRanking.test.mjs && node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/chatbot.test.mjs",
+    "test:js": "node --experimental-strip-types --no-warnings tests/sessionEventGuard.test.mjs && node --experimental-strip-types --no-warnings tests/seasonStats.test.mjs && node --experimental-strip-types --no-warnings tests/sessionRanking.test.mjs && node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/chatbot.test.mjs && node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/sitePages.test.mjs",
     "chat:try": "node --experimental-strip-types --no-warnings --import ./tests/resolve-ts.mjs tests/scripts/try-chatbot.mjs",
     "build:data-caches": "node scripts/buildDataCaches.cjs",
     "data:pull": "bash scripts/etl/pull-layer.sh silver",

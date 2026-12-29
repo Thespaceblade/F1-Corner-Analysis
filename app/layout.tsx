@@ -2,6 +2,7 @@ import './globals.css'
 import React from 'react'
 import { Barlow_Condensed, IBM_Plex_Mono, Sora } from 'next/font/google'
 import JidBar from '../components/JidBar'
+import { SITE_NAME, SITE_URL } from '../lib/sitePages'
 
 const display = Barlow_Condensed({
   subsets: ['latin'],
@@ -28,10 +29,10 @@ const description =
   'Corner-by-corner Formula 1 telemetry, season standings and qualifying predictions, built on data from OpenF1, Jolpica and FastF1.'
 
 export const metadata = {
-  metadataBase: new URL('https://telapex.jasonindata.com'),
+  metadataBase: new URL(SITE_URL),
   // The site also answers at f1.jasonindata.com, so tell search engines which address is the main one.
   alternates: { canonical: './' },
-  title: 'Telapex · JasonInData',
+  title: { default: 'Telapex · JasonInData', template: `%s | ${SITE_NAME}` },
   description,
   // Icons and share card in the shared JasonInData tile style.
   icons: {
@@ -45,7 +46,7 @@ export const metadata = {
   openGraph: {
     title: 'Telapex',
     description,
-    url: 'https://telapex.jasonindata.com',
+    url: SITE_URL,
     siteName: 'JasonInData',
     images: [{ url: '/og.png', width: 1200, height: 630 }],
     type: 'website',
